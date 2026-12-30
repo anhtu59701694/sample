@@ -1,0 +1,270 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportProdMatchModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/reportprodmatch";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var searchInfo = (ReportProdMatchModel.SearchModel)ViewBag.SearchInfo;
+    var categories = (List<CategoryModel>)ViewBag.Categories;
+
+    var htmlSearch = Html.GetHtmlHelper(searchInfo);
+    var stime = DateTime.Now;
+    int year0 = stime.Year, year1 = stime.Year - 1, year2 = stime.Year - 2, year3 = stime.Year - 3;
+    var db = new Claw.Modules.Eshop.DAL.DefaultDb();
+}
+
+<style type="text/css">
+    #grid .k-grid-header .k-header {white-space: normal !important;}
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #report-form ul.filter {list-style: none;}
+    #report-form ul.filter li {display: inline-block;}
+    #report-form ul.type {list-style: none;}
+    #report-form ul.type li {display: inline-block;}
+    #report-form ul.cate-list {position: relative;list-style: none;max-height: 300px;overflow: auto;border: 1px solid #DDD;padding-left: 20px;background-color: #FFF;}
+    #grid a.grid-row-edit.deleted {cursor: default;}
+    #grid a.grid-row-edit.deleted:hover {text-decoration: none;}
+    #report-form .field-valid-msg { position: absolute; }
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportSalesMatch)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    @using (Html.BeginForm(null, null, FormMethod.Post, new { @id = "report-form" }))
+    {
+        <fieldset>
+            <section class="wr-search-adv" style="margin-bottom: 10px; max-width: inherit;">
+                <div style="display:inline-block;">
+                    @htmlSearch.LocalizeDropDownListKendoFor(m => m.Month, Enumerable.Range(1, 12).Select(m => new SelectListItem() 
+                    { 
+                        Value = m.ToString(), Text = new DateTime(year0, m, 1).ToString("MM.yyyy") 
+                    }), "Select month".ModLocalize(), new { @data_val = "true" }) 
+                    <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.Month)</div>
+                </div>
+                <div style="display:inline-block;">
+                    @htmlSearch.LocalizeDropDownListKendoFor(m => m.SupplierId, Claw.Modules.Eshop.DAL.SupplierMgr.GetAll(db).Select(m => new SelectListItem() 
+                    { 
+                        Value = m.Id.ToString(), Text = m.Name 
+                    }), StringTable.SelectSupplier, new { @data_val = "true" }) 
+                    <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.SupplierId)</div>
+                </div>     
+                <div style="display:inline-block;">
+                    @htmlSearch.LocalizeDropDownListKendoFor(m => m.ManufacturerId, Claw.Modules.Eshop.Product.DAL.ManufacturerMgr.GetAll(db, 0).Select(m => new SelectListItem() 
+                    { 
+                        Value = m.Id.ToString(), Text = m.Name 
+                    }), StringTable.SelectManufacturer, new { @data_val = "true" }) 
+                    <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.ManufacturerId)</div>
+                </div>        
+                <div style="display: inline-block; width: auto;" class="k-textbox">
+                     <input id="CateText" class="" style="width: 250px; height: inherit; display: inline-block; line-height: inherit; " placeholder="@StringTable.SelectCategory" disabled type="text" />
+                     @htmlSearch.LocalizeTextBoxFor(m => m.CategoryId, new { @style = "display:none;" })                          
+                    <input class="btn" style="display: inline-block; width: auto; background: inherit; margin-right: 5px; margin-left: 3px; " onclick="openSelectCate($(this))" value="@StringTable.RptBrowse" type="button"/>
+                    <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.CategoryId)</div>
+                </div>          
+                <div class="wr_submit_top  wr_btn_no_icon k-textbox" style="display: inline-block; width: auto; background: none; ">
+                    <input type="submit" style="background: inherit;" value="@StringTable.Report" class="btn">
+                </div>              
+            </section>
+        </fieldset>
+    }
+}
+
+@{
+    var nameTempl = "<a class='grid-row-edit #:Deleted ? 'deleted': '' # ' href='javascript:void(0)' target='_blank'>#:Name#</a>";
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    .Paging(10, new[] { 10, 20, 30, 50, 100 })
+        //.ColumnCheckBox(m => m.Id)
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.Id, false, 100),
+        grid.Col(m => m.SKU),
+        grid.Col(m => m.SupplierName, false),
+        grid.Col(m => m.ManufacturerName, false),
+        grid.Col(m => m.Name, "EditProduct", m => m.Id)
+            .SetTemplate(nameTempl),
+        grid.Col(m => m.StockQty, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.Quantity0, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right"),   
+        grid.Col(m => m.Quantity1, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.Quantity2, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.Quantity3, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right"),
+    })
+    //.ColumnCommand(grid => new[]
+    //{
+    //    grid.Cmd(m => m.Id, "Detail", "Detail", "detail_fr", false, StringTable.Detail),
+    //}, 120)
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+
+    var grid = $('#grid');
+
+    $(function () {
+        gridInit('#grid', true);
+    });
+
+    function gridCustom(grid) {
+
+        $('thead th .k-link', grid.element).each(function () {
+            $(this).html($(this).html().replace('{0}', '@(year0)').replace('{1}', '@(year1)').replace('{2}', '@(year2)').replace('{3}', '@(year3)'));
+        });
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?lang=' + getFocusLang() + '&' + $('#report-form').serialize();
+        });
+
+        $('#report-form').unbind('submit').submit(function () {
+            if ($(this).valid() && validateParams()) {
+                grid.dataSource.page(1);
+            }
+            return false;
+        });
+    }
+
+    function filterChange() {
+        if (validateParams()) {
+            grid.data('kendoGrid').dataSource.page(1);
+        }
+        return false;
+    }
+
+    function validateParams() {
+        return $('#@htmlSearch.IdFor(m => m.Month)').valid();
+    }
+
+
+    function gridGetParams() {
+        return urlToJSON('?' + $('#report-form').serialize());
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>
+
+<script type="text/javascript">
+
+    function openSelectCate(node) {
+
+        ajaxCmdHtml('@ModuleUrl.AdminUrl("Category", "GetBrowseForm")', { id: 0, parentId: $('#@htmlSearch.IdFor(m => m.CategoryId)').val() },
+            function (result, customTag) {
+                openBrowseCate(0, null, result);
+            });
+    }
+
+    function openBrowseCate(id, actionurl, formHtml) {
+        var width = Math.max(200, Math.min(600, $(window).width() - 50));
+        var height = Math.max(200, Math.min(300, $(window).height() - 50));
+        var scrollTop = $(window).scrollTop();
+
+        var popup = new ClawModal("", "modal-mask");
+        var popTemplate = $('<div>').html($("#browse-cate-templ").html());
+        popTemplate.find('#form-html').html(formHtml);
+
+        var formTitle = '@StringTable.SelectCategory';
+
+        var windowModal = popup.showCustomModal("#window", formTitle, popTemplate.html(), width, height, [], null,
+            function (modal) {
+                var treeview = modal.find("#catetree");
+
+                modal.find(".btn_save").click(function () {
+                        var selected = getSelected(treeview);
+                        console.log(selected);
+                        //$('#@htmlSearch.IdFor(m => m.CategoryId)').data('kendoDropDownList').value(selected.id);
+                        $('#@htmlSearch.IdFor(m => m.CategoryId)').val(selected.id).change();// 
+                        $('#CateText').val(selected.hierOrder);
+
+                        popup.close(); $(window).scrollTop(scrollTop);
+                        //$('#editform-change-state').val(1).change();
+                    });
+
+                    modal.find(".btn_cancel").click(function () { popup.close(); $(window).scrollTop(scrollTop); });
+                });
+        }
+
+    function gridAdjustPopup(grid, holder, scrollBox, minHeight, maxHeight, cmdBoxHeight, adjustY) {
+
+        cmdBoxHeight = cmdBoxHeight || 60; adjustY = adjustY || 10;
+        minHeight = minHeight || 200; maxHeight = maxHeight || 2048;
+
+        var holderNode = grid.element.closest(holder), scrollNode = holderNode.closest(scrollBox);
+        var recHeight = Math.max(minHeight, Math.min(maxHeight, $(window).height() - 50));
+        var height = Math.min(recHeight, Math.max(minHeight, holderNode.height() + cmdBoxHeight + 30 + adjustY));
+
+        scrollNode.closest('.k-widget.k-window').css({
+            'height': height + 'px',
+            'top': ($(window).height() - height - 30) / 2 + 'px',
+        });
+        scrollNode.css({ 'max-height': (height - cmdBoxHeight - 20) + 'px', 'overflow': 'auto' });
+    }
+
+</script>
+
+<script id="browse-cate-templ" type="text/kendo-template">
+    <div class="popupBody">
+        <section id="err-message-holder"></section>
+        <section class="row_content_box kpopup-content">
+            <section class="wr_clo1" style="margin: 20px 20px 10px 20px;background-color: #f7f7f7;border: 1px solid #ccc;">
+                <div class="wcontent">
+                    <div class="htmlcontent">
+                        <div id="form-html"></div>
+                    </div>
+                </div>
+            </section>
+            <section class="clear"></section>
+            <ul class="wr_submit_top form-action-menu" style="position:relative; padding:5px 0;">
+                <li><input type="button" value="@StringTable.Done" class="btn_save"></li>
+                <li style="margin-right:20px;"><input type="button" value="@StringTable.Cancel" class="btn_cancel"></li>
+            </ul>
+
+        </section>
+    </div>
+</script>

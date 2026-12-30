@@ -1,0 +1,352 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportInvoiceModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/ReportInvoice";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate;
+    var type = QParam.GetField<byte?>("Type") ?? 0;
+    var singleCurrency = (bool) ViewBag.SingleCurrency;
+    
+    var currency = (string)ViewBag.Currency;
+    var currencies = (List<SelectListItem>)ViewBag.Currencies;
+    var payments = (List<PaymentMethodModel>)ViewBag.PaymentMethods;
+    var vats = (List<VatModel>) ViewBag.Vats;
+}
+
+<style type="text/css">
+    #report-form ul.type {list-style: none;margin-top: 5px;margin-right: 20px;}
+    #report-form ul.type li {display: inline-block;}
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap .k-input {margin-top: -2px;}
+    #report-form .error {position: absolute;}
+    #grid .sum-label{font-weight: bold;color: #777;text-align: right;}
+    #grid .sum-text{color: #333;}
+
+    li.export-report2excel,li.export-report2pdf,li.export-report-accounting2excel{margin-right: 5px !important;}
+    li input.btn_export{padding-left: 25px !important;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportInvoice)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report2excel">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+    @*<li class="export-report2pdf">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportPdf)" title="@(StringTable.ExportPdf)">
+    </li>*@
+    <li class="export-report-accounting2excel">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportInvoiceAccounting2Excel)" title="@(StringTable.ExportInvoiceAccounting2Excel)">
+    </li>
+    @*<li class="export-report-accounting2pdf">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportInvoiceAccounting2Pdf)" title="@(StringTable.ExportInvoiceAccounting2Pdf)">
+    </li>*@
+    <li class="export-ztreport2excel">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportZTReport2Excel)" title="@(StringTable.ExportZTReport2Excel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    <form id="report-form">
+        <section class="field">
+            <input id="fromdate" value="@fromdate.SafeProp(m => m.Text)" data-val="true" data-val-required="@StringTable.ErrMsgRequiredField.ModErrLocalize()" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="fromdate" 
+                    class="datepicker" placeholder="@StringTable.FromDate" type="text">
+            <div class="error" data-valmsg-for="fromdate" data-valmsg-replace="true"></div>                
+        </section>
+        <section class="field">
+            <input id="todate" value="@todate.SafeProp(m => m.Text)" data-val="true" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="todate"
+                    class="datepicker" placeholder="@StringTable.ToDate" type="text">
+            <div class="error" data-valmsg-for="todate" data-valmsg-replace="true"></div>
+        </section>
+        <section class="field">
+            <input id="Type" value="@type" name="Type" type="hidden">
+            <ul class="type" id="type-box">
+                @foreach (var t in new[] { new SelectListItem() { Value = "0", Text = "All".ModLocalize() } }.Concat(typeof(OrderType).LocalizeEnumValues<byte>()))
+                {
+                    <li>
+                        <input id="type_@(t.Value)" name="iType" @(t.Value == type.ToString() ? "checked=\"checked\"" : "") value="@t.Value" class="css-radio" type="radio" />
+                        <label for="type_@(t.Value)" class="css-labelradio">@t.Text</label>
+                    </li>
+                }
+            </ul>
+            <div class="error" data-valmsg-for="Type" data-valmsg-replace="true"></div>
+        </section>
+
+        @if (!singleCurrency)
+        {
+            <section class="field">
+                @Html.LocalizeDropDownListKendo("currency", currency, currencies.OrderBy(x => x.Text),
+                StringTable.SelectCurrency, new { @class = "filter-dropdown", @onchange = "" })
+            </section>
+        }
+        <section class="field">
+            <ul class="wr_submit_top wr_btn_no_icon">
+                <li><input class="btn" type="submit" value="@StringTable.Report" /></li>
+            </ul>           
+        </section>
+    </form>
+}
+
+@Html.AntiForgeryToken()
+@{ var incVatTxt = ModExtensions.GetDisplayName<ReportInvoiceModel, string>(m => m.IncVat); }
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    .Paging(10, new[] { 10, 20, 30, 50, 100 })
+    .Columns(grid =>
+    {
+        var cols = new[]
+        {
+            grid.Col(m => m.Id, "EditInvoice", m => m.Id, true)
+                .SetTemplate("#=idTempl(Id)#"),
+            grid.Col(m => m.OrderId)
+                .SetCssClass("k-grid-OrderId"),
+            grid.Col(m => m.CreatedDate, true)
+                .SetCssClass("k-grid-CreatedDate")
+                .SetTemplate("#:safeProp(CreatedDate,'TextF')#"),
+            grid.Col(m => m.Credited, "EditInvoice", m => m.Credited)
+                .SetCssClass("k-grid-Credited")
+                .SetTemplate("#=creditTempl(Credited)#"),
+            //grid.Col(m => m.OrderTotal, true)
+            //    .SetCssClass("td-right")
+            //    .SetTemplate("#:safeProp(OrderTotal,'Text')#"),
+            grid.Col(m => m.GiftCardSales, true)
+                .SetTemplate("#:safeProp(GiftCardSales,'Text')#"),
+        }.ToList();
+
+        cols.AddRange(payments.Select((p,i) =>
+        {
+            var idx = i;
+            return grid.Col(m => m.PaymentMethods[idx].Total, p.Name + " " + incVatTxt, false)
+                .SetCssClass("td-right")
+                .SetTemplate("#:safeProp(PaymentMethods[" + i + "].Total,'Text')#");
+        }));
+
+        cols.AddRange(new[]
+        {
+            //grid.Col(m => m.OrderTotalNoVAT, true)
+            //    .SetCssClass("td-right")
+            //    .SetTemplate("#:safeProp(OrderTotalNoVAT,'Text')#"),
+            //grid.Col(m => m.DiscountTotal)
+            //    .SetCssClass("td-right")
+            //    .SetTemplate("#:safeProp(DiscountTotal,'Text')#"),
+            grid.Col(m => m.PaymentCost, true)
+                .SetCssClass("td-right")
+                .SetTemplate("#:safeProp(PaymentCost,'Text')#"),
+            grid.Col(m => m.ShippingCost, true)
+                .SetCssClass("td-right")
+                .SetTemplate("#:safeProp(ShippingCost,'Text')#"),
+        });
+
+        cols.AddRange(vats.Select((v, i) =>
+        {
+            var idx = i;
+            return grid.Col(m => m.Vats[idx].Total3, string.Format(StringTable.RptVatTotalExc, (double)v.Value * 100), false)
+                .SetCssClass("td-right")
+                .SetTemplate("#:safeProp(Vats[" + i + "].Total3,'Text')#");
+        }));
+
+        cols.AddRange(vats.Select((v, i) =>
+        {
+            var idx = i;
+            return grid.Col(m => m.Vats[idx].Total, string.Format("{0}% {1}", (double)v.Value * 100, StringTable.RptVat), false)
+                .SetCssClass("td-right")
+                .SetTemplate("#:safeProp(Vats[" + i + "].Total2,'Text')#");
+        }));
+
+        return cols.ToArray();
+    })
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type='text/javascript'> var currencies = @Html.Raw(Json.Encode(Claw.Modules.Eshop.DAL.CurrencyMgr.GetAll(new Claw.Modules.Eshop.DAL.DefaultDb(), null, true).Select(x => x.GetRaw()))); </script>
+<script type="text/javascript">
+
+    function idTempl(id) {
+        return id ? '<a class="grid-row-edit">' + id + '</a>' : '<div class="sum-label">@StringTable.RptTotal</div>';
+    }
+
+    function creditTempl(credited) {
+        if (!credited) return '';
+
+        var ret = [];
+        credited.split(',').forEach(function(itm) {
+            ret.push('<a class="grid-row-edit" onmouseup="creditUrlRepl(this,' + itm + ')">' + itm + '</a>');
+        });
+        return ret.length == 1 ? '<a class="grid-row-edit">' + credited + '</a>' : ret.join(', ');
+    }
+
+    function creditUrlRepl(node, id) {
+        var url = $(node).attr('href')||'';
+        var i0 = url.indexOf('?'), i1 = url.lastIndexOf('/', url.length);
+        if (i1 != -1) $(node).attr('href', url.substring(0, i1 + 1) + id + (i0 != -1 ? url.substring(i0) : ''));
+        console.log('ll', url, $(node).attr('href'));
+    };
+
+    function gridHideUnusedColumns(grid) {
+        var payments = {}, vats = {}, items = grid.dataSource.data(), sumTotal = 0;
+
+        for (var j = 0; j < @payments.Count; j++) payments[j] = 0;
+
+        for (var k = 0; k < @vats.Count; k++) vats[k] = 0;
+
+        items.forEach(function(rw) {
+            for (var ip = 0; ip < rw.PaymentMethods.length; ip++) {
+                var pay = rw.PaymentMethods[ip].Total;
+                payments[ip] = (payments[ip] || 0) + (pay && pay.Value ? 1 : 0);
+            }
+            for (var iv = 0; iv < rw.Vats.length; iv++) {
+                var vat = rw.Vats[iv].Total2;
+                vats[iv] = (vats[iv] || 0) + (vat && vat.Value ? 1 : 0);
+            }
+        });
+        
+        for (var pkey in payments) {
+            if (payments[pkey]) grid.showColumn('PaymentMethods[' + pkey + '].Total');
+            else grid.hideColumn('PaymentMethods[' + pkey + '].Total');
+        }
+
+        for (var vkey in vats) {
+            if (vats[vkey]) {
+                grid.showColumn('Vats[' + vkey + '].Total');
+                grid.showColumn('Vats[' + vkey + '].Total3');
+            }
+            else {
+                grid.hideColumn('Vats[' + vkey + '].Total');
+                grid.hideColumn('Vats[' + vkey + '].Total3');
+            }
+        }
+    }
+
+    var grid = $('#grid');
+
+    gridInit('#grid', true);
+
+    $('#grid thead th.k-header .k-link').each(function () {
+        $(this).html($(this).html().replace('(', '<br>('));
+    });
+
+    $(function() {
+        initCurrencies(currencies);
+        //initDatePicker(null, { depth: 'year', start: 'year' });
+        initDatePicker();
+
+        $('#fromdate,#todate').change(validateParams).focusout(validateParams);
+
+        //$('#fromdate').change(function() {
+        //    var node = $(this).data('kendoDatePicker'), d = node.value();
+        //    if (d)node.value(new Date(d.getFullYear(), d.getMonth(), 1));
+        //});
+
+        //$('#todate').change(function() {
+        //    var node = $(this).data('kendoDatePicker'), d = node.value();
+        //    if (d) node.value(new Date(d.getFullYear(), d.getMonth() + 1, 1, -1));
+        //});
+    });
+
+
+    function gridCustom(grid) {
+        
+        gridHideUnusedColumns(grid);
+
+        if (grid.pager.page() < grid.pager.totalPages())
+            $('.k-grid-pager .k-pager-sizes', grid.element).show();
+
+        var trSum = $('td .sum-label', grid.element).closest('td').attr('colspan', 4).closest('tr');
+        trSum.find('td.td-right').addClass('sum-text');
+        trSum.find('.k-grid-CreatedDate, .k-grid-Credited, .k-grid-OrderId').hide();
+
+        $('.export-ztreport2excel .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl("ReportZ", "ExportZt")/?' + reportGetParams(false);
+        });
+
+        $('.export-report2excel .btn_export').unbind('click').click(function() {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export2Excel")/?' + reportGetParams(false);
+        });
+
+        $('.export-report2pdf .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export2Pdf")/?' + reportGetParams(false, true);
+        });
+
+        $('.export-report-accounting2excel .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export2Excel")/?' + reportGetParams(true);
+        });
+
+        $('.export-report-accounting2pdf .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export2Pdf")/?' + reportGetParams(true, true);
+        });
+
+        $('#report-form').unbind('submit').submit(function () {
+            if ($(this).valid() && validateParams()) grid.dataSource.page(1);
+            return false;
+        });
+
+    }
+
+    function reportGetParams(accounting, pdf) {
+        return $.param({ t: Date.now(), pdf: pdf, lang: getFocusLang(), accounting: accounting }) + '&' + $('#report-form').serialize();
+    }
+
+    function gridGetParams() {
+        return { fromdate: $('#fromdate').val(), todate: $('#todate').val(), currency: $('#currency').val(), type: $('#Type').val() };
+    }
+
+    function onFilterChange() {
+        grid.data('kendoGrid').dataSource.page(1);
+    }
+
+    $('#type-box input[name=iType]').change(function () {
+        var type = $(this).closest('ul').find('li input:checked').val();
+        $('#Type').val(type);
+    }).change();
+
+    function validateParams() {
+        var from = $('#fromdate'), to = $('#todate');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret = !fromVal || !toVal || fromVal <= toVal;
+
+        formShowErrorMsg('fromdate', ret ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        return ret;
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>

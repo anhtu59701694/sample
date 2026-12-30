@@ -1,0 +1,164 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportPaymentModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/reportpayment";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate; 
+    var currency = (string)ViewBag.Currency;
+    var currencies = (List<SelectListItem>)ViewBag.Currencies;
+    var singleCurrency = settings.Hidden.SingleCurrency;
+}
+
+<style type="text/css">
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap .k-input {margin-top: -2px;}
+    #report-form .error {position: absolute;}
+    
+    #grid .sum-label{font-weight: bold;color: #777;text-align: right;}
+    #grid .sum-text{color: #333;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportPayment)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    <form id="report-form">
+        <section class="field">
+            <input id="fromdate" value="@fromdate.SafeProp(m => m.Text)" data-val="true" data-val-required="@StringTable.ErrMsgRequiredField.ModErrLocalize()" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="fromdate" 
+                    class="datepicker" placeholder="@StringTable.FromDate" type="text">
+            <div class="error" data-valmsg-for="fromdate" data-valmsg-replace="true"></div>                
+        </section>
+        <section class="field">
+            <input id="todate" value="@todate.SafeProp(m => m.Text)" data-val="true" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="todate"
+                    class="datepicker" placeholder="@StringTable.ToDate" type="text">
+            <div class="error" data-valmsg-for="todate" data-valmsg-replace="true"></div>
+        </section>
+        @if (!singleCurrency)
+        {
+            <section class="field">
+                @Html.LocalizeDropDownListKendo("currency", currency, currencies.OrderBy(x => x.Text),
+                StringTable.SelectCurrency, new { @class = "filter-dropdown", @onchange = "" })
+            </section>
+        }
+        <section class="field">
+            <ul class="wr_submit_top wr_btn_no_icon">
+                <li><input class="btn" type="submit" value="@StringTable.Report" /></li>
+            </ul>           
+        </section>
+    </form>
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null, int.MaxValue)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.MonthYear, true)
+            .SetTemplate("#=idTempl(Id,MonthYear)#")
+            .SetDefaultSort(true),
+        grid.Col(m => m.PaymentMethodName, true)
+            .SetCssClass("k-grid-Payment"),
+        grid.Col(m => m.TotalSalesExclVat, true)
+            .SetTemplate("#:safeProp(TotalSalesExclVat,'Text')#")
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TotalVat, true)
+            .SetTemplate("#:safeProp(TotalVat,'Text')#")
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TotalSalesInclVat, true)
+            .SetTemplate("#:safeProp(TotalSalesInclVat,'Text')#")
+            .SetCssClass("td-right"),
+    })
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+    
+    function idTempl(id, monthYear) {
+        return id ? monthYear : '<div class="sum-label">@StringTable.RptTotal</div>';
+    }
+
+    var grid = $('#grid'); gridInit('#grid', true);
+
+    $(function () {
+        initDatePicker();
+
+        $('#fromdate,#todate').change(validateParams).focusout(validateParams);
+    });
+
+    function gridCustom(grid) {
+
+        var trSum = $('td .sum-label', grid.element).closest('td').attr('colspan', 2).closest('tr');
+        trSum.find('td.td-right').addClass('sum-text');
+        trSum.find('.k-grid-Payment').hide();
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?lang=' + getFocusLang() + '&' + $('#report-form').serialize();
+        });
+
+        $('#report-form').unbind('submit').submit(function() {
+            if ($(this).valid() && validateParams()) grid.dataSource.page(1);
+            return false;
+        });
+    }
+
+    function gridGetParams() {
+        return { fromdate: $('#fromdate').val(), todate: $('#todate').val(), currency: $('#currency').val() };
+    }
+
+    function validateParams() {
+        var from = $('#fromdate'), to = $('#todate');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret = !fromVal || !toVal || fromVal <= toVal;
+
+        formShowErrorMsg('fromdate', ret ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        return ret;
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>

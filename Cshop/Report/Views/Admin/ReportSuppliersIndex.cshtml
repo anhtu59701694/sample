@@ -1,0 +1,344 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportSupplierModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/reportSupplier";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var searchInfo = (ReportSupplierModel.SearchModel)ViewBag.SearchInfo;
+    var manufacturers = (List<ManufacturerModel>)ViewBag.Manufacturers;
+    var suppliers = (List<SupplierModel>)ViewBag.Suppliers;
+    var custGroups = (List<CustGroupModel>)ViewBag.CustGroups;
+    var cashRegisters = (List<System.Tuple<int, string>>)ViewBag.CashRegisters;
+    var users = (List<Claw.Core.Domain.User>)ViewBag.Users;
+
+    var htmlSearch = Html.GetHtmlHelper(searchInfo);
+}
+
+<style type="text/css">
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form ul.type {list-style: none;}
+    #report-form ul.type li {display: inline-block;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #grid tbody td span.name[data-id="0"] {color: black; font-weight: bold;float:   right;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportSupplier)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    @using (Html.BeginForm(null, null, FormMethod.Post, new { @id = "report-form" }))
+    {
+        <fieldset>
+            <section class="wr-search-adv">
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.FromDate) (*)</label>
+                    </section>
+                    <div class="clo_right">
+                        <div style="display:inline-block;">
+                            @htmlSearch.LocalizeDateTextBoxFor(m => m.FromDate, 1, new { })
+                        </div>
+                        <div style="display:inline-block;margin-left: 10px;">
+                            @htmlSearch.LocalizeDateTextBoxFor(m => m.ToDate, 1, new { @placeholder = htmlSearch.LocalizeNameFor(m => m.ToDate) })
+                        </div>
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.FromDate)</div>
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.ToDate)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.CashRegisterId)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDropDownListKendoFor(m => m.CashRegisterId, new []
+                        {
+                            new SelectListItem(){ Value = "-1", Text = StringTable.RptWeb,  },
+                            new SelectListItem(){ Value = "0", Text = StringTable.RptCpos,  },
+                        }.Concat(cashRegisters.OrderBy(m => m.Item1).Select(m => new SelectListItem()
+                        {
+                            Value = m.Item1.ToString(), Text = string.Format(StringTable.RptCashRegister, m.Item1),
+                        })), StringTable.SelectValue, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.CashRegisterId)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.CustGroupId)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDropDownListKendoFor(m => m.CustGroupId, custGroups.Select(m => new SelectListItem()
+                        {
+                            Value = m.Id.ToString(), Text = m.Name
+                        }), StringTable.SelectValue, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.CustGroupId)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.SupplierIds)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDropDownListKendoFor(m => m.SupplierIds, suppliers.Select(m => new SelectListItem()
+                        {
+                            Value = m.Id.ToString(), Text = m.Name
+                        }), StringTable.SelectValue, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.SupplierIds)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.ManufacturerIds)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDropDownListKendoFor(m => m.ManufacturerIds, manufacturers.Select(m => new SelectListItem()
+                        {
+                            Value = m.Id.ToString(), Text = m.Name
+                        }), StringTable.SelectValue, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.ManufacturerIds)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.CategoryIds)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.HiddenFor(m => m.CategoryIds, new { })
+                        <input id="CategoryName" style="min-width: 60%;" disabled="disabled" type="text" />
+                        <button id="CategoryBrowse" class="btn" style="margin: 0;" onclick="openSelectCate()" type="button">@StringTable.RptBrowse</button>
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.CategoryIds)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.UserId)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDropDownListKendoFor(m => m.UserId, users.Where(m => !m.Username.IsNullOrEmpty()).Select(m => new SelectListItem()
+                        {
+                            Value = m.Id.ToString(),
+                            Text = m.Username
+                        }), StringTable.SelectValue, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.UserId)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.Type)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.HiddenFor(m => m.Type)
+                        <ul class="type" id="type-box">
+                            @foreach (var t in new[] { new SelectListItem() { Value = "0", Text = "All".ModLocalize() } }.Concat(typeof(OrderType).LocalizeEnumValues<byte>()))
+                            {
+                                <li>
+                                    <input id="type_@(t.Value)" name="Type" @(t.Value == searchInfo.Type.ToString() ? "checked=\"checked\"" : "") value="@t.Value" class="css-radio" type="radio" />
+                                    <label for="type_@(t.Value)" class="css-labelradio">@t.Text</label>
+                                </li>
+                            }
+                        </ul>
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.Type)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r"><label class="fl_r"> </label></section>
+                    <div class="clo_right">
+                        <ul class="wr_submit_top  wr_btn_no_icon"><li><input type="submit" value="@StringTable.Report" class="btn"></li></ul>
+                    </div>
+                </section>
+            </section>
+        </fieldset>
+    }
+}
+
+@{
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null, int.MaxValue)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    //.Paging(10, new[] { 10, 20, 30, 50, 100 })
+    //.ColumnCheckBox(m => m.Id)
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.Name, true)
+            .SetTemplate("<span class='name' data-id='#:Id#'>#:Id ? Name || '' : '" + StringTable.RptTotal + "' #</span>"),
+        grid.Col(m => m.IncomeRatio, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(IncomeRatio,'Text')# %"),
+        grid.Col(m => m.TotalSalesInc, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSalesInc,'Text')#"),
+        grid.Col(m => m.TotalSalesExc)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSalesExc,'Text')#"),
+        grid.Col(m => m.TotalCostExc, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalCostExc,'Text')#"),
+        grid.Col(m => m.GrossProfit, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(GrossProfit,'Text')#"),
+        grid.Col(m => m.GrossProfitRatio, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(GrossProfitRatio,'Text')# %"),
+        grid.Col(m => m.Orders, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.Quantity, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right"),
+    })
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+
+    var grid = $('#grid');
+
+    $(function () {
+        gridInit('#grid', true);
+        initDatePicker();
+
+        $('#@(htmlSearch.IdFor(m => m.FromDate))_Value,#@(htmlSearch.IdFor(m => m.ToDate))_Value').change(validateParams).focusout(validateParams);
+    });
+
+    function gridCustom(grid) {
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?lang=' + getFocusLang() + '&' + $('#report-form').serialize();
+        });
+
+        $('#report-form').unbind('submit').submit(function () {
+            if ($(this).valid() && validateParams()) grid.dataSource.page(1);
+            return false;
+        });
+    }
+
+    function validateParams() {
+        var from = $('#@(htmlSearch.IdFor(m => m.FromDate))_Value'), to = $('#@(htmlSearch.IdFor(m => m.ToDate))_Value');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret0 = !fromVal || !toVal || fromVal <= toVal, ret1 = true;
+
+        formShowErrorMsg('@(htmlSearch.NameFor(m => m.FromDate)).Value', ret0 ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        return ret0 && ret1;
+    }
+
+    $('#type-box input[name=Type]').change(function () {
+        var type = $(this).closest('ul').find('li input:checked').val();
+        $('#@htmlSearch.IdFor(m => m.Type)').val(type);
+    }).change();
+
+    $('#categoryid-list li input').change(function () {
+        var categoryIds = $('#@htmlSearch.IdFor(m => m.CategoryIds)'), ids = [];
+        $(this).closest('ul').find('li input:checked').each(function () { ids.push($(this).val()); });
+        categoryIds.val(ids.join(','));
+
+        $('#filter-box input').focus();
+    });
+
+    function gridGetParams() {
+        return urlToJSON('?' + $('#report-form').serialize());
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>
+
+<script type="text/javascript">
+
+    function openSelectCate() {
+
+        ajaxCmdHtml('@ModuleUrl.AdminUrl("Category", "GetBrowseForm")', { id: 0, parentId: $('#@htmlSearch.IdFor(m => m.CategoryIds)').val() },
+            function (result, customTag) {
+                openBrowseCate(0, null, result);
+            });
+    }
+
+    function openBrowseCate(id, actionurl, formHtml) {
+        var width = Math.max(200, Math.min(600, $(window).width() - 50));
+        var height = Math.max(200, Math.min(300, $(window).height() - 50));
+        var scrollTop = $(window).scrollTop();
+
+        var popup = new ClawModal("", "modal-mask");
+        var popTemplate = $('<div>').html($("#browse-cate-templ").html());
+        popTemplate.find('#form-html').html(formHtml);
+
+        var formTitle = '@StringTable.SelectCategory';
+
+        var windowModal = popup.showCustomModal("#window", formTitle, popTemplate.html(), width, height, [], null,
+            function (modal) {
+                var treeview = modal.find("#catetree");
+
+                modal.find(".btn_save").click(function () {
+                    var selected = getSelected(treeview);
+                    console.log(selected);
+                    $('#@htmlSearch.IdFor(m => m.CategoryIds)').val(selected.id);
+                    $('#CategoryName').val(selected.hierOrder);
+
+                    popup.close(); $(window).scrollTop(scrollTop);
+                    $('#editform-change-state').val(1).change();
+                });
+
+                modal.find(".btn_cancel").click(function () { popup.close(); $(window).scrollTop(scrollTop); });
+            });
+    }
+
+</script>
+
+<script id="browse-cate-templ" type="text/kendo-template">
+    <div class="popupBody">
+        <section id="err-message-holder"></section>
+        <section class="row_content_box kpopup-content">
+            <section class="wr_clo1" style="margin: 20px 20px 10px 20px;background-color: #f7f7f7;border: 1px solid #ccc;">
+                <div class="wcontent">
+                    <div class="htmlcontent">
+                        <div id="form-html"></div>
+                    </div>
+                </div>
+            </section>
+            <section class="clear"></section>
+            <ul class="wr_submit_top form-action-menu" style="position:relative; padding:5px 0;">
+                <li><input type="button" value="@StringTable.Done" class="btn_save"></li>
+                <li style="margin-right:20px;"><input type="button" value="@StringTable.Cancel" class="btn_cancel"></li>
+            </ul>
+
+        </section>
+    </div>
+</script>

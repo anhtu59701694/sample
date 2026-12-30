@@ -1,0 +1,187 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.DAL
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@using Core=Claw.Modules.Eshop.Core
+@model IEnumerable<ReportGiftCardModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+
+    ViewBag.ShowSearchBox = false;
+    ViewBag.ShowFilterBox = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/GiftCard";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate;
+}
+
+<style type="text/css">
+    .k-grid-CreditNote a, .k-grid-Gavekort a { cursor:default; }
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportGiftCard)
+}
+
+@section FilterMenuSection
+{
+    <form id="report-form">
+        <section class="field">
+            <input id="fromdate" value="@fromdate.SafeProp(m => m.Text)" data-val="true" data-val-required="@StringTable.ErrMsgRequiredField.ModErrLocalize()" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="fromdate" 
+                    class="datepicker" placeholder="@StringTable.FromDate" type="text">
+            <div class="error" data-valmsg-for="fromdate" data-valmsg-replace="true"></div>                
+        </section>
+        <section class="field">
+            <input id="todate" value="@todate.SafeProp(m => m.Text)" data-val="true" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="todate"
+                    class="datepicker" placeholder="@StringTable.ToDate" type="text">
+            <div class="error" data-valmsg-for="todate" data-valmsg-replace="true"></div>
+        </section>
+        <section class="field">
+            <ul class="wr_submit_top wr_btn_no_icon">
+                <li><input class="btn" type="submit" value="@StringTable.Report" /></li>
+            </ul>           
+        </section>
+    </form>
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@Html.AntiForgeryToken()
+@{ KendoGrid<ReportGiftCardModel> kgrid = null;}
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), "Delete", "Input", null, "(function(e){gridOnInlineEdit(e, '#DisplayOrder', gridRefreshRow);})")
+      .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+      .Paging(10, new[] { 10, 20, 30, 50, 100 })
+      .Columns(grid => new[]
+      {
+          grid.Col(m => m.Name, "Edit", m => m.Id, true),
+          grid.Col(m => m.Code, "Edit", m => m.Id),
+          grid.Col(m => m.OrderPaymentName),
+          grid.Col(m => m.OrderId, "ViewOrder", m => m.OrderId),
+          grid.Col(m => m.Credited, "ViewOrder", m => m.Credited)
+              .SetTemplate("#:safeProp(Credited)#"),
+          grid.Col(m => m.Amount)
+              .SetTemplate("#:safeProp(Amount,'Text')#")
+              .SetCssClass("td-right"),
+          grid.Col(m => m.Balance)
+              .SetTemplate("#:safeProp(Balance,'Text')#")
+              .SetCssClass("td-right"),
+          //grid.Col(m => m.CustName, "EditCust", m => m.CustomerId)
+          //  .SetTemplate("#=custNameTempl(CustId,CustName)#"),
+          grid.Col(m => m.ExpiredDate)
+              .SetTemplate("#:safeProp(ExpiredDate,'Text')#"),
+          grid.Col(m => m.IssuedDate)
+              .SetTemplate("#:safeProp(IssuedDate,'Text')#"),
+              
+          grid.Col(m => m.CreditNote, false, 80)
+              .SetTemplate(Core.StringTable.BoolTempl)
+              .SetCssClass("k-grid-CreditNote"),
+              
+          grid.Col(m => m.Gavekort, false, 80)
+              .SetTemplate(Core.StringTable.BoolTempl)
+              .SetCssClass("k-grid-Gavekort"),
+      })
+      .ColumnCommand(grid => new[]
+      {
+          grid.Cmd(m => m.Id, "ViewLog","ViewLog", "detail_fr"),
+      }.Where(m => m != null && false).ToArray())
+      .Sortable(true)
+      .Config(grid => { grid.CustomScript = "gridCustom"; kgrid = grid; })
+      .ToMvcHtmlString())
+
+<script type='text/javascript'> var gridEagerItems = @Html.Raw(Json.Encode(kgrid.GetEagerData(ViewBag.EagerData))); </script>
+<script type="text/javascript">
+
+    $(function () {
+        initDatePicker(); 
+    })
+
+    function custNameTempl(custId, custName) {
+        if (!custId)return custName || '';
+        else return '<a class="grid-row-edit">' + kendo.htmlEncode(custName || '') + '</a>';
+    }
+
+    var grid = $('#grid');
+    var statusActUrl = '@(Core.ModuleUrl.AdminUrl(Html.GetController(), "Enable"))';
+
+    gridInit('#grid', true, function (params) { return gridEagerLoadConfig(params, gridEagerItems); });
+
+    function gridCustom(grid) {
+            
+        initGridStatusAction(grid, '.k-grid-Gavekort', null,
+           function (row) { return row.Gavekort; }, function (row, status) { row.Gavekort = status; },
+           function (row) { return { id: row.Id, active: row.Gavekort }; });
+      
+        initGridStatusAction(grid, '.k-grid-CreditNote', null,
+           function (row) { return row.CreditNote; }, function (row, status) { row.CreditNote = status; },
+            function (row) { return { id: row.Id, active: row.CreditNote }; });
+
+        $('#report-form').unbind('submit').submit(function() {
+            if ($(this).valid() && validateParams()) {
+                grid.dataSource.page(1);
+            }
+            return false;
+        });
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            if ($('#report-form').valid() && validateParams()) {
+                location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?lang=' + getFocusLang() + '&' + $('#report-form').serialize();
+            }
+         });           
+    }
+
+    function gridRefreshRow(grid, rowEle) {
+
+    }
+
+    function gridGetParams(grid, e) {
+        return { fromdate: $('#fromdate').val(), todate: $('#todate').val(), };
+    }
+
+    function onFilterChange() {
+        grid.data('kendoGrid').dataSource.page(1);
+    }
+
+    function validateParams() {
+        var from = $('#fromdate'), to = $('#todate');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret = !fromVal || !toVal || fromVal <= toVal;
+
+        formShowErrorMsg('fromdate', ret ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        return ret;
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+</script>

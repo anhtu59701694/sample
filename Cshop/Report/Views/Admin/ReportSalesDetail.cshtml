@@ -1,0 +1,176 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportSalesMonDetailModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/reportsales";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate;
+    var recur = QParam.GetField<bool?>("recur", false, true);
+    var incNewOrder = QParam.GetField<bool?>("incneworder", false, true);
+    var incPrevYear = QParam.GetField<bool?>("incprevyear", false, true);
+    var chart = false;//QParam.GetField<bool>("chart", false, true);
+
+    var ctx = ClawContext.Current;
+    var dateFormat = ctx.CurrentLanguage.InputDateFormat;
+    var culture = ctx.CurrentLanguage.Culture;
+    var langCode = ctx.CurrentLanguage.LanguageCode;
+    var culturePath = string.Format("~/Scripts/kendo/2014.1.528/cultures/kendo.culture.{0}.js", ctx.CurrentLanguage.LanguageCode);
+    
+}
+
+<style type="text/css">
+    .charttype .k-dropdown-wrap { height: 26px; margin-top:-6px; }
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportSalesByMonthDetail)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    <section>
+        <div style="float: left; font-size: small; font-weight: bold;margin-right: 10px; border: 1px solid #CCC; padding: 1px 3px;">
+            <span>@fromdate.GetMonthYearText()</span>
+        </div>
+    </section>
+    @if (chart) 
+    { 
+        <div>
+           @Html.LocalizeDropDownListKendo("charttype","", new Dictionary<string,string> 
+           {
+                {"total", "reportsales_chart_total".ModLocalize("Total sales chart") }, 
+                {"totalold", "reportsales_chart_totalold".ModLocalize("Old recurring total chart") },
+                {"totalnew", "reportsales_chart_totalnew".ModLocalize("New recurring total chart") }, 
+                {"totalcurnone", "reportsales_chart_totalcurnone".ModLocalize("Non-recurring total chart") },
+                {"countrecurnone", "reportsales_chart_countrecurnone".ModLocalize("Non-recurring count chart") },
+                {"countrecurnew", "reportsales_chart_countrecurnew".ModLocalize("New recurring count chart") }, 
+                {"countrecurold", "reportsales_chart_countrecurold".ModLocalize("Old recurring count chart") },
+                {"count", "reportsales_chart_count".ModLocalize("Order count chart") }
+           }.Select(m => new SelectListItem()
+           {
+               Value = m.Key, Text = m.Value
+           }), null, new { @onchange = "loadChart()", @class = "charttype" })
+        </div>
+    }
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null, int.MaxValue)
+    .DataSource(m => m.Id, "ListDetail", null, null, "gridGetParams")
+    .Columns(grid => new[]
+    {
+        //grid.Col(m => m.Month),
+        grid.Col(m => m.Day, true),
+        recur == true ? grid.Col(m => m.Year) : null,
+        grid.Col(m => m.SentCount, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.CanceledCount, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.CreditCount, true)
+            .SetCssClass("td-right"),
+        //grid.Col(m => m.IncompletedCount, true)
+        //    .SetCssClass("td-right"),
+        recur == true ? grid.Col(m => m.OrdersNonRecur, true).SetCssClass("td-right") : null,
+        recur == true ? grid.Col(m => m.OrdersRecurOld, true).SetCssClass("td-right") : null,
+        recur == true ? grid.Col(m => m.OrdersRecurNew, true).SetCssClass("td-right") : null,
+        recur == true ? grid.Col(m => m.TotalSalesNonRecur, true).SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSalesNonRecur,'Text')#") : null,
+        recur == true ? grid.Col(m => m.TotalSalesRecurOld, true).SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSalesRecurOld,'Text')#") : null,
+        recur == true ? grid.Col(m => m.TotalSalesRecurNew, true).SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSalesRecurNew,'Text')#") : null,
+        grid.Col(m => m.TotalSales, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSales,'Text')#"),
+    }.Where(m => m != null).ToArray())
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+
+    var grid = $('#grid');
+    var args = { id: '@QParam.GetId()', fromdate: '@fromdate.SafeProp(x => x.Text)', todate: '@todate.SafeProp(x => x.Text)', recur: '@recur', incneworder: '@incNewOrder', incprevyear: '@incPrevYear' };
+
+    $(function () {
+        initDatePicker();
+        gridInit('#grid', true);
+    });
+
+    function gridCustom(grid) {
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "ExportDetail")/?lang=' + getFocusLang() + '&' + $.param(args);
+        });
+    }
+
+    function gridGetParams(grid, e, chart) {
+        if(chart == null &&'@(chart ? 1 : 0)' == '1' && window.loadChart) loadChart();
+        return args;
+    }
+
+
+</script>
+
+@if (chart)
+{
+    <script>
+
+        $('<div id="report-chart" style="height: 250px; padding-bottom: 0px;display:none;"></div>').insertBefore('.wr_table_all')
+
+        function createChart(selector, charTitle, chartData, chartCategory, format) {
+            selector = selector || "#report-chart";
+            var chart = $(selector).data("kendoChart");
+            if (chart) chart.destroy();
+
+            $(selector).kendoChart({
+                //seriesDefaults: { type: "bar",  bar: { color: "#f00"  } },
+                //seriesColors: ["#8DBE41", "#F5AABF"],
+                title: { text: charTitle, visible: true },
+                legend: { position: "bottom", margin: { top: 20 }, width: '100%' },
+                chartArea: { background: "#FFFFFF" },
+                seriesDefaults: { type: "line", style: "smooth" },
+                series: chartData,
+                valueAxis: { labels: { format: "{0:" + (format || "n2") + "}" }, visible: true },
+                categoryAxis: { categories: chartCategory, majorGridLines: { visible: false, }, labels: { rotation: "auto", template: "#: value #", } },
+                tooltip: { visible: true, format: "{0}%", template: "[#= series.name #] #: category #: #= kendo.toString(value , '" + (format || "'n2'") + "') #" }
+            });
+        }
+
+        function loadChart()
+        {
+            ajaxCmdStatus('@ModuleUrl.AdminUrl(Html.GetController(), "GetChartDataDetail")?type=' + $('#charttype').val(), gridGetParams(null, null, true),
+                function (result) {
+                    $('#report-chart').show(); createChart("#report-chart", '', result.Data.chartData, result.Data.chartCategory, result.Data.format);
+                });
+        }
+
+    </script>
+
+    @Html.JsBundle("~/js/kendo", ScriptAttribute.Defer)
+    @Html.JsBundle("~/js/kendo.chart", ScriptAttribute.Defer)
+    @Html.JsBundle("~/js/kendo-cuture-" + langCode, ScriptAttribute.Defer, "~/Scripts/kendo/2014.1.528/kendo.maskedtextbox.js", culturePath)
+}

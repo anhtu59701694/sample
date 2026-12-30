@@ -1,0 +1,1066 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.DAL
+@using Claw.Modules.Eshop.Report
+
+@{
+    Layout = "~/Areas/Admin/Layout/admin.default.cshtml";
+
+    var ctx = ClawContext.Current;
+    var dateFormat = ctx.CurrentLanguage.InputDateFormat;
+    var culture = ctx.CurrentLanguage.Culture;
+    var langCode = ctx.CurrentLanguage.LanguageCode;
+    var culturePath = string.Format("~/Scripts/kendo/2014.1.528/cultures/kendo.culture.{0}.js", ctx.CurrentLanguage.LanguageCode);
+    var isFrontEnd = Claw.Modules.Eshop.Helper.QParam.IsFontEnd;
+    var viewClass = (ClawContext.Current.User.IsSuperAdmin || ClawContext.Current.User.IsAdministrator) ? "" : "SettingVisible";
+
+    ViewBag.Title = StringTable.Dashboard + " - " + ClawContext.Current.CurrentSite.SiteName;
+
+    // CSHOP TODO: update chức năng login của backend  10/5/2022 8:38 AM
+    var isReportUser = ctx.User.IsBelongTo("MonthCompared");
+
+    var category = (ReportDashboardCateStatsModel)ViewBag.Category;
+    var product = (ReportDashboardProdStatsModel)ViewBag.Product;
+    var customer = (ReportDashboardCustStatsModel)ViewBag.Customer;
+    var chart = (List<dynamic>)ViewBag.Chart;
+    var chart2 = (List<dynamic>)ViewBag.Chart2;
+    var chartCpos = (List<dynamic>)ViewBag.ChartCpos;
+    var chartCpos2 = (List<dynamic>)ViewBag.Chart2Cpos;
+    var chartTotal = (List<dynamic>)ViewBag.ChartTotal;
+    var chartTotal2 = (List<dynamic>)ViewBag.Chart2Total;
+    var state = (ReportDashboardOrderStatsModel)ViewBag.State;
+
+    var recentOrders = ViewBag.RecentOrders as List<OrderModel>;
+    var arrViewOrders = new byte[] { (byte)OrderStatus.New, (byte)OrderStatus.RestOrder, (byte)OrderStatus.PaymentWaiting, (byte)OrderStatus.Processing, (byte)OrderStatus.Sent };
+
+    var chartTitle = StringTable.DBStatisticChartTitleMonth;
+    var chartTitle2 = "This_month_compared_to_this_month_last_year".ModLocalize("Denne mnd vs denne mnd i fjor", true);
+
+    var chartData2 = chart.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                          .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartData2Compare = chart2.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                          .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartCategory2 = chartData2.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+    var chartCategory2Compare = chartData2Compare.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+
+    var chartData2Cpos = chartCpos.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                                  .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartData2CposCompare = chartCpos2.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                                 .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartCategory2Cpos = chartData2Cpos.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+    var chartCategory2CposCompare = chartData2CposCompare == null ? null : chartData2CposCompare.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+
+    var chartData2Total = chartTotal.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                                    .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartData2TotalCompare = chartTotal2.Select(x => new { x.Year, x.Month, x.Day, x.TotalSales })
+                                  .GroupBy(x => x.Year * 100 + x.Month, (key, lst) => new { YearMonth = key, Items = lst.ToList() }).ToList();
+
+    var chartCategory2Total = chartData2Total.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+    var chartCategory2TotalCompare = chartData2TotalCompare.SelectMany(x => x.Items.Select(w => w.Day)).Distinct().OrderBy(x => x).ToList();
+
+    var monthlyChartData = ViewBag.MonthlyReport as List<Claw.Modules.Eshop.Domain.MonthlyReport>;
+    var monthlyChartDataCpos = ViewBag.MonthlyReportCpos as List<Claw.Modules.Eshop.Domain.MonthlyReport>;
+    var monthlyChartDataTotal = ViewBag.MonthlyReportTotal as List<Claw.Modules.Eshop.Domain.MonthlyReport>;
+    var monthList = culture.DateTimeFormat.MonthNames.Where(a => !string.IsNullOrEmpty(a)).ToArray();
+    var monthlySeriesData = (from p in monthlyChartData
+                             group p.Value by p.Year into g
+                             select new { Year = g.Key, Values = g.ToList() }).ToList();
+    var monthlySeriesDataCpos = (from p in monthlyChartDataCpos
+                                 group p.Value by p.Year into g
+                                 select new { Year = g.Key, Values = g.ToList() }).ToList();
+    var monthlySeriesDataTotal = (from p in monthlyChartDataTotal
+                                  group p.Value by p.Year into g
+                                  select new { Year = g.Key, Values = g.ToList() }).ToList();
+}
+
+@section Styles {
+    @Html.CssBundle("~/style/leftmenu.css", MediaDeviceType.Screen, "~/Claw/Sites/Default/Modules/" + ModuleMgr.Name + "/Css/eshop-style.css", "~/Claw/Sites/Default/Modules/" + ModuleMgr.Name + "/Css/eshop-style-custom.css")
+    <style>
+        ul.stats-list {
+            list-style: none;
+        }
+
+        ul.stats-list li {
+            width: 100%;
+            line-height: 2em;
+            border-bottom: 1px solid #DDD;
+            font-size: small;
+        }
+
+        ul.stats-list li .stats-label {
+            font-weight: bold;
+        }
+
+        ul.stats-list li .stats-value {
+            font-weight: bold;
+            text-align: right;
+            color: #390f3d;
+        }
+
+        ul.stats-list li .stats-val-box {
+            float: right;
+        }
+
+        ul.stats-list li a {
+            text-align: right;
+        }
+
+        ul.stats-list li a[href]:hover {
+            text-decoration: underline;
+        }
+
+        .col-4 {
+            text-align: right !important;
+        }
+
+        .wr-totalsales {
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .wr-totalsales .totalsales {
+            display: inline-block;
+        }
+
+        .wr-totalsales .totalsales .cpos {
+            text-align: right;
+            font-size: 22px;
+            color: chocolate;
+        }
+
+        .wr-totalsales .totalsales .cshop {
+            text-align: right;
+            font-size: 22px;
+            color: rosybrown;
+        }
+
+        .wr-totalsales .totalsales .gift {
+            text-align: right;
+            font-size: 30px;
+            color: brown;
+        }
+
+        .wr-totalsales .totalsales .gift-n {
+            text-align: right;
+            font-size: 30px;
+            color: brown;
+        }
+
+        .wr-totalsales .totalsales .totalsum {
+            text-align: right;
+        }
+
+        .wr-totalsales .hint {
+            float: right;
+            display: inline-block;
+            margin-left: 5px;
+        }
+
+        .wr-totalsales .hint .cpos, .wr-totalsales .hint .cshop, .wr-totalsales .hint .gift, .wr-totalsales .hint .gift-n {
+            font-size: 12px;
+            height: 22px;
+            font-weight: normal;
+            text-align: right;
+        }
+
+        .wr-totalsales .hint .gift {
+            margin-top: 3px;
+        }
+
+        .wr-totalsales .hint .gift-n {
+            margin-top: 8px;
+        }
+
+        .wr-totalsales div[data-single="1"], .wr-totalsales span[data-single="1"] {
+            display: none !important;
+        }
+
+        .taballNavigation li a.active {
+            color: crimson;
+            font-weight: bold;
+        }
+
+        .wr-totalsales table {
+            width: 100%;
+        }
+
+        .wr-totalsales .totalsales .row1 {
+            white-space: nowrap;
+        }
+
+        .wr-totalsales .hint .row1 {
+            white-space: nowrap;
+        }
+
+        .row1.woo {
+            font-size: 12px !important;
+            font-weight: normal !important;
+            text-align: right !important;
+            margin-bottom: 10px
+        }
+        .totalsum-woo {
+            color: blueviolet;
+            font-size: 22px !important;
+            text-align: right !important;
+        }
+    </style>
+}
+
+<section class="out_main bg_col_left_eshop">
+    <section class="wr_top_action"></section>
+    <!--end wr_top_action-->
+    <section class="wr_content_all">
+        <section class="wr_left eshop_Left" style="float: left">
+            @{ Html.RenderPartial("~/Claw/Sites/Default/Modules/" + ModuleMgr.Name + "/Admin/Layout/_MenuLeftControl.cshtml", StringTable.MenuLeftKey); }
+        </section>
+        <!--End left-->
+        <section class="wr_right eshop_Right">
+            <section class="wr-top-eshop">
+                <h2 class="title_top icon-order-dt-news">@StringTable.Dashboard</h2>
+            </section>
+
+            <section>
+                <section id="massage" class="show_massage" style="display:none; padding-top: 10px;" data-status="">
+                    <span id="show_error" class="nNote"></span><a title="@StringTable.Close" class="close" href="javascript:void(0)">X</a>
+                </section>
+            </section>
+            @{
+                var singleData = (state.YearTotalSalesCpos == 0 && state.MonthTotalSalesCpos == 0 && state.WeekTotalSalesCpos == 0 && state.DayTotalSalesCpos == 0
+                                 && state.YearTotalSalesGift == 0 && state.MonthTotalSalesGift == 0 && state.WeekTotalSalesGift == 0 && state.DayTotalSalesGift == 0
+                                 && state.YearTotalSalesGiftN == 0 && state.MonthTotalSalesGiftN == 0 && state.WeekTotalSalesGiftN == 0 && state.DayTotalSalesGiftN == 0)
+                                 || (state.YearTotalSalesCpos == state.YearTotalSales && state.MonthTotalSalesCpos == state.MonthTotalSales && state.WeekTotalSalesCpos == state.WeekTotalSales && state.DayTotalSalesCpos == state.DayTotalSales)
+                                 || (state.YearTotalSalesGift == state.YearTotalSales && state.MonthTotalSalesGift == state.MonthTotalSales && state.WeekTotalSalesGift == state.WeekTotalSales && state.DayTotalSalesGift == state.DayTotalSales)
+                                 || (state.YearTotalSalesGiftN == state.YearTotalSales && state.MonthTotalSalesGiftN == state.MonthTotalSales && state.WeekTotalSalesGiftN == state.WeekTotalSales && state.DayTotalSalesGiftN == state.DayTotalSales);
+                var cposHasData = state.YearTotalSalesCpos != 0 || state.MonthTotalSalesCpos != 0 || state.WeekTotalSalesCpos != 0 || state.DayTotalSalesCpos != 0;
+                var cshopHasData = state.YearTotalSalesCpos != state.YearTotalSales || state.MonthTotalSalesCpos != state.MonthTotalSales || state.WeekTotalSalesCpos != state.WeekTotalSales || state.DayTotalSalesCpos != state.DayTotalSales;
+                var giftHasData = state.YearTotalSalesGift != 0 || state.MonthTotalSalesGift != 0 || state.WeekTotalSalesGift != 0 || state.DayTotalSalesGift != 0;
+                var giftNegHasData = state.YearTotalSalesGiftN != 0 || state.MonthTotalSalesGiftN != 0 || state.WeekTotalSalesGiftN != 0 || state.DayTotalSalesGiftN != 0;
+                var showGiftcardData = giftHasData || giftNegHasData;
+            }
+            <section class="row_content row_content-eshop-news">
+                @if (!isReportUser)
+                {
+                    <section class="wr_cols-4">
+                        <section class="header-db">
+                            <h3>@Html.LocalizeName(state, m => m.YearTotalSales)</h3>
+                            <section class="ui-helper-clearfix"></section>
+                        </section>
+                        <section class="header-db-content-wr">
+                            <section class="header-db-content wr-totalsales">
+                                <table>
+                                    <tr>
+                                        <td>
+                                            <div class="totalsales">
+                                                <span class="row1 cpos" id="state-YearTotalSalesCpos" data-single="@(singleData ? 1 : 0)">@state.YearTotalSalesCpos</span>
+                                                <span class="row1 cshop" id="state-YearTotalSalesWeb" data-single="@(singleData ? 1 : 0)">+ @(new OMoney(state.YearTotalSales - state.YearTotalSalesCpos))</span>
+                                                <span class="row1 totalsum" id="state-YearTotalSales"><span data-single="@(singleData ? 1 : 0)">= </span>@state.YearTotalSales</span>
+                                                @if (state.YearTotalSalesWoo != 0)
+                                                {
+                                                    <span class="row1 totalsum-woo" id="state-YearTotalSalesWoo"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.YearTotalSalesWoo)</span>  
+                                                } 
+                                                @if (state.YearTotalSalesVat != 0)
+                                                {
+                                                    <span class="row1 totalsum-woo" id="state-YearTotalSalesVat"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.YearTotalSalesVat)</span>  
+                                                }  
+                                                @if (state.YearTotalSalesShip != 0) 
+                                                {                                 
+                                                    <span class="row1 totalsum-woo" id="state-YearTotalSalesShip"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.YearTotalSalesShip)</span>
+                                                }
+                                                @if (state.YearTotalSalesPay != 0) 
+                                                {       
+                                                    <span class="row1 totalsum-woo" id="state-YearTotalSalesPay"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.YearTotalSalesPay)</span>
+                                                }
+                                                @if (showGiftcardData)
+                                                {
+                                                    <span class="row1 gift" id="state-YearTotalSalesGift" data-single="@(singleData ? 1 : 0)">+ @state.YearTotalSalesGift</span>
+                                                    <span class="row1 gift-n" id="state-YearTotalSalesGiftN" data-single="@(singleData ? 1 : 0)">- @state.YearTotalSalesGiftN</span>
+                                                }
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="hint" data-single="@(singleData ? 1 : 0)">
+                                                <span class="row1 cpos">@("cpos".ModLocalize())</span>
+                                                <span class="row1 cshop">@("web".ModLocalize())</span>
+                                                <span class="row1 cshop">@("totalt".ModLocalize().ToLower())</span>      
+                                                @if (state.YearTotalSalesWoo != 0)
+                                                {
+                                                    <span class="row1 woo">@("woo_excl_mva".ModLocalize("excl. vat"))</span>  
+                                                }           
+                                                @if (state.YearTotalSalesVat != 0)
+                                                {
+                                                    <span class="row1 woo">@("woo_mva".ModLocalize("vat"))</span>  
+                                                }
+                                                 @if (state.YearTotalSalesShip != 0) 
+                                                 { 
+                                                    <span class="row1 woo">@("woo_shipping".ModLocalize("freight"))</span>  
+                                                 }
+                                                 @if (state.YearTotalSalesPay != 0) 
+                                                 { 
+                                                    <span class="row1 woo">@("woo_payment".ModLocalize("payment fee"))</span> 
+                                                 }
+                                                @if (showGiftcardData)
+                                                {
+                                                    <span class="row1 gift">@("giftcard sales".ModLocalize())</span>
+                                                    <span class="row1 gift-n">@("giftcard payment".ModLocalize())</span>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </section>
+                        </section>
+                    </section>
+                }
+
+                <section class="@(isReportUser ? "wr_cols-3" : "wr_cols-4")">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.MonthTotalSales)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr wr-totalsales">
+                        <section class="header-db-content">
+                            <table>
+                                <tr>
+                                    <td>
+                                        <div class="totalsales">
+                                            <span class="row1 cpos" id="state-MonthTotalSalesCpos" data-single="@(singleData ? 1 : 0)">@state.MonthTotalSalesCpos</span>
+                                            <span class="row1 cshop" id="state-MonthTotalSalesWeb" data-single="@(singleData ? 1 : 0)">+ @(new OMoney(state.MonthTotalSales - state.MonthTotalSalesCpos))</span>
+                                            <span class="row1 totalsum" id="state-MonthTotalSales"><span data-single="@(singleData ? 1 : 0)">= </span>@state.MonthTotalSales</span>                                      
+                                            @if (state.MonthTotalSalesWoo != 0)  
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-MonthTotalSalesWoo"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.MonthTotalSalesWoo)</span>  
+                                            }
+                                            @if (state.MonthTotalSalesVat != 0)  
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-MonthTotalSalesVat"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.MonthTotalSalesVat)</span>  
+                                            }
+                                            @if (state.MonthTotalSalesShip != 0)
+                                            {              
+                                                <span class="row1 totalsum-woo" id="state-MonthTotalSalesShip"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.MonthTotalSalesShip)</span>  
+                                            }  
+                                            @if (state.MonthTotalSalesPay != 0)
+                                            {    
+                                                <span class="row1 totalsum-woo" id="state-MonthTotalSalesPay"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.MonthTotalSalesPay)</span>  
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift" id="state-MonthTotalSalesGift" data-single="@(singleData ? 1 : 0)">+ @state.MonthTotalSalesGift</span>
+                                                <span class="row1 gift-n" id="state-MonthTotalSalesGiftN" data-single="@(singleData ? 1 : 0)">- @state.MonthTotalSalesGiftN</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="hint" data-single="@(singleData ? 1 : 0)">
+                                            <span class="row1 cpos">@("cpos".ModLocalize())</span>
+                                            <span class="row1 cshop">@("web".ModLocalize())</span>  
+                                            <span class="row1 cshop">@("totalt".ModLocalize().ToLower())</span>              
+                                            @if (state.MonthTotalSales != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_excl_mva".ModLocalize("excl. vat"))</span>  
+                                            }                                                    
+                                            @if (state.MonthTotalSalesVat != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_mva".ModLocalize("vat"))</span>  
+                                            }                                                               
+                                            @if (state.MonthTotalSalesShip != 0)
+                                            {            
+                                                <span class="row1 woo">@("woo_shipping".ModLocalize("freight"))</span>  
+                                            }  
+                                            @if (state.MonthTotalSalesPay != 0)
+                                            {                  
+                                                <span class="row1 woo">@("woo_payment".ModLocalize("payment fee"))</span>  
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift">@("giftcard sales".ModLocalize())</span>
+                                                <span class="row1 gift-n">@("giftcard payment".ModLocalize())</span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </section>
+                    </section>
+                </section>
+                <section class="@(isReportUser  ? "wr_cols-3" : "wr_cols-4")">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.WeekTotalSales)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr wr-totalsales">
+                        <section class="header-db-content">
+                            <table>
+                                <tr>
+                                    <td>
+                                        <div class="totalsales">
+                                            <span class="row1 cpos" id="state-WeekTotalSalesCpos" data-single="@(singleData ? 1 : 0)">@state.WeekTotalSalesCpos</span>
+                                            <span class="row1 cshop" id="state-WeekTotalSalesWeb" data-single="@(singleData ? 1 : 0)">+ @(new OMoney(state.WeekTotalSales - state.WeekTotalSalesCpos))</span>
+                                            <span class="row1 totalsum" id="state-WeekTotalSales"><span data-single="@(singleData ? 1 : 0)">= </span>@state.WeekTotalSales</span>                                                                    
+                                            @if (state.WeekTotalSalesWoo != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-WeekTotalSalesWoo"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.WeekTotalSalesWoo)</span>  
+                                            }
+                                            @if (state.WeekTotalSalesVat != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-WeekTotalSalesVat"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.WeekTotalSalesVat)</span>  
+                                            }
+                                            @if (state.WeekTotalSalesShip != 0) 
+                                            { 
+                                                <span class="row1 totalsum-woo" id="state-WeekTotalSalesShip"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.WeekTotalSalesShip)</span>                                                 
+                                            }   
+                                            @if (state.WeekTotalSalesPay != 0) 
+                                            { 
+                                                <span class="row1 totalsum-woo" id="state-WeekTotalSalesPay"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.WeekTotalSalesPay)</span> 
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift" id="state-WeekTotalSalesGift" data-single="@(singleData ? 1 : 0)">+ @state.WeekTotalSalesGift</span>
+                                                <span class="row1 gift-n" id="state-WeekTotalSalesGiftN" data-single="@(singleData ? 1 : 0)">- @state.WeekTotalSalesGiftN</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="hint" data-single="@(singleData ? 1 : 0)">
+                                            <span class="row1 cpos">@("cpos".ModLocalize())</span>
+                                            <span class="row1 cshop">@("web".ModLocalize())</span>
+                                            <span class="row1 cshop">@("totalt".ModLocalize().ToLower())</span>                                              
+                                            @if (state.WeekTotalSalesWoo != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_excl_mva".ModLocalize("excl. vat"))</span> 
+                                            }                                                                          
+                                            @if (state.WeekTotalSalesVat != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_mva".ModLocalize("vat"))</span> 
+                                            }                                                                         
+                                            @if (state.WeekTotalSalesShip != 0) 
+                                            {                      
+                                                <span class="row1 woo">@("woo_shipping".ModLocalize("freight"))</span>   
+                                            }   
+                                            @if (state.WeekTotalSalesPay != 0) 
+                                            {                   
+                                                <span class="row1 woo">@("woo_payment".ModLocalize("payment fee"))</span>  
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift">@("giftcard sales".ModLocalize())</span>
+                                                <span class="row1 gift-n">@("giftcard payment".ModLocalize())</span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </section>
+                    </section>
+                </section>
+                <section class="@(isReportUser  ? "wr_cols-3" : "wr_cols-4")">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.DayTotalSales)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr wr-totalsales">
+                        <section class="header-db-content">
+                            <table>
+                                <tr>
+                                    <td>
+                                        <div class="totalsales">
+                                            <span class="row1 cpos" id="state-DayTotalSalesCpos" data-single="@(singleData ? 1 : 0)">@state.DayTotalSalesCpos</span>
+                                            <span class="row1 cshop" id="state-DayTotalSalesWeb" data-single="@(singleData ? 1 : 0)">+ @(new OMoney(state.DayTotalSales - state.DayTotalSalesCpos))</span>
+                                            <span class="row1 totalsum" id="state-DayTotalSales"><span data-single="@(singleData ? 1 : 0)">= </span>@state.DayTotalSales</span>                                                                                              
+                                            @if (state.DayTotalSalesWoo != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-DayTotalSalesWoo"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.DayTotalSalesWoo)</span>  
+                                            }
+                                            @if (state.DayTotalSalesVat != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-DayTotalSalesVat"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.DayTotalSalesVat)</span>  
+                                            }
+                                            @if (state.DayTotalSalesShip != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-DayTotalSalesShip"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.DayTotalSalesShip)</span>
+                                            }   
+                                            @if (state.DayTotalSalesPay != 0)
+                                            {
+                                                <span class="row1 totalsum-woo" id="state-DayTotalSalesPay"><span data-single="@(singleData ? 1 : 0)"> </span>(@state.DayTotalSalesPay)</span>
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift" id="state-DayTotalSalesGift" data-single="@(singleData ? 1 : 0)">+ @state.DayTotalSalesGift</span>
+                                                <span class="row1 gift-n" id="state-DayTotalSalesGiftN" data-single="@(singleData ? 1 : 0)">- @state.DayTotalSalesGiftN</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="hint" data-single="@(singleData ? 1 : 0)">
+                                            <span class="row1 cpos">@("cpos".ModLocalize())</span>
+                                            <span class="row1 cshop">@("web".ModLocalize())</span> 
+                                            <span class="row1 cshop">@("totalt".ModLocalize().ToLower())</span>                                                                        
+                                            @if (state.DayTotalSalesWoo != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_excl_mva".ModLocalize("excl. vat"))</span>    
+                                            }                                                                                                   
+                                            @if (state.DayTotalSalesVat != 0)
+                                            {
+                                                <span class="row1 woo">@("woo_mva".ModLocalize("vat"))</span>    
+                                            }      
+                                            @if (state.DayTotalSalesShip != 0)
+                                            {         
+                                                <span class="row1 woo">@("woo_shipping".ModLocalize("freight"))</span> 
+                                            }   
+                                            @if (state.DayTotalSalesPay != 0)
+                                            {                              
+                                                <span class="row1 woo">@("woo_payment".ModLocalize("payment fee"))</span> 
+                                            }
+                                            @if (showGiftcardData)
+                                            {
+                                                <span class="row1 gift">@("giftcard sales".ModLocalize())</span>
+                                                <span class="row1 gift-n">@("giftcard payment".ModLocalize())</span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </section>
+                    </section>
+                </section>
+                <div class="clear_fix"></div>
+            </section>
+
+            <section class="row_content row_content-eshop-news">
+                <section class="wr_cols-4">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.YearTotalCount)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <span class="row1" id="state-YearTotalCount">@state.YearTotalCount</span>
+                        </section>
+                    </section>
+                </section>
+                <section class="wr_cols-4">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.MonthTotalCount)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <span class="row1" id="state-MonthTotalCount">@state.MonthTotalCount</span>
+                        </section>
+                    </section>
+                </section>
+                <section class="wr_cols-4">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.WeekTotalCount)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <span class="row1" id="state-WeekTotalCount">@state.WeekTotalCount</span>
+                        </section>
+                    </section>
+                </section>
+                <section class="wr_cols-4">
+                    <section class="header-db">
+                        <h3>@Html.LocalizeName(state, m => m.DayTotalCount)</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <span class="row1" id="state-DayTotalCount">@state.DayTotalCount</span>
+                        </section>
+                    </section>
+                </section>
+                <div class="clear_fix"></div>
+            </section>
+
+            <section class="row_content row_content-eshop-news">
+                <section class="wr_cols-2">
+                    <h2 class="title_top">@StringTable.DBRecentOrder</h2>
+                    <section class="wr_clo1 noml wr-orders">
+                        <div class="taball">
+                            <ul class="taballNavigation">
+                                <li><a data-tab="#tab-all" href="javascript:;" class="active">@("dashboard orders all".ModLocalize("All"))</a></li>
+                                @if (!singleData)
+                                {
+                                    <li><a data-tab="#tab-cpos" href="javascript:;">@("dashboard orders cpos".ModLocalize("Cpos"))</a></li>
+                                    <li><a data-tab="#tab-cshop" href="javascript:;">@("dashboard orders cshop".ModLocalize("Cshop"))</a></li>
+                                }
+                                <li><a data-tab="#tab-@OrderStatus.PaymentWaiting.Val()" href="javascript:;">@typeof(OrderStatus).LocalizeEnumValue((byte)OrderStatus.PaymentWaiting)</a></li>
+                                <li><a data-tab="#tab-backorder" href="javascript:;">@("dashboard orders backorder".ModLocalize("Backorder"))</a></li>
+                                <li><a data-tab="#tab-ready2pack" href="javascript:;">@("dashboard orders ready2pack".ModLocalize("Ready for packing"))</a></li>
+
+                                @*@foreach (var item in Enum.GetValues(typeof(OrderStatus)))
+                                    {
+                                        var itemVal = (byte)item;
+                                        if (arrViewOrders.Contains(itemVal)){ <li><a data-tab="#tab-@itemVal" href="javascript:;">@typeof(OrderStatus).LocalizeEnumValue(itemVal)</a></li> }
+                                    }*@
+                            </ul>
+                            @{ var orderUrl = ModuleUrl.AdminUrl("DashBoardReport", "Orders");}
+                            <div class="nicescroll" style="height: 300px;">
+                                <div id="tab-all" class="tab-content" data-load="1">
+                                    <div class="content-tab">
+                                        @if (recentOrders != null && recentOrders.Count > 0)
+                                        {
+                                            <ul>
+                                                @foreach (var order in recentOrders)
+                                                {
+                                                    <li>
+                                                        <div class="col-1"><a href="@ModuleUrl.AdminUrl("order", "input", order.Id)"><span class="btn@((order.OrderStatus%5) +1)">@order.OrderStatusTxt</span></a>
+															 
+															@if (order.OrderStatus == (byte)Claw.Modules.Eshop.Models.OrderStatus.Sent)
+															{
+																<div style="margin-top: 15px;">@order.DeliveredDate.TextF</div>
+															}
+															</div>
+                                                        @if (order.Id.ToString().Length >= 10)
+                                                        {
+
+                                                            <div class="col-2">
+                                                                @Html.Raw("eshop_adm_dbCartOrdertext, eshop".Localize("Cart"))
+                                                                <a target="_blank" href="@ModuleUrl.AdminUrl("order", "input", order.Id)">@order.Id</a> @("by_text, eshop".Localize("by")) @order.Customer.Email
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="col-2">
+                                                                @Html.Raw(StringTable.DBOrderText) <a target="_blank" href="@ModuleUrl.AdminUrl("order", "input", order.Id)">@order.Id</a> @("by_text, eshop".Localize("by")) @order.Customer.Email
+                                                            </div>
+                                                        }
+                                                        <div class="col-3">@order.CreatedDate.TextF</div>
+                                                        <div class="col-4">@Html.Raw(order.FinalTotalMc)</div>
+                                                        <div class="clear_fix"></div>
+                                                    </li>
+                                                }
+                                            </ul>
+
+                                        }
+
+                                    </div>
+                                </div>
+                                <div id="tab-cpos" class="tab-content" style="display: none;" data-url="@orderUrl?type=@OrderType.Pos.Val()">
+                                    <div class="content-tab"></div>
+                                </div>
+                                <div id="tab-cshop" class="tab-content" style="display: none;" data-url="@orderUrl?type=@OrderType.Web.Val()">
+                                    <div class="content-tab"></div>
+                                </div>
+                                <div id="tab-@OrderStatus.PaymentWaiting.Val()" class="tab-content" style="display: none;" data-url="@orderUrl?cart=true">
+                                    <div class="content-tab"></div>
+                                </div>
+                                <div id="tab-backorder" class="tab-content" style="display: none;" data-url="@orderUrl?backorder=true">
+                                    <div class="content-tab"></div>
+                                </div>
+                                <div id="tab-ready2pack" class="tab-content" style="display: none;" data-url="@orderUrl?backorder=false">
+                                    <div class="content-tab"></div>
+                                </div>
+                                @*@foreach (var item in Enum.GetValues(typeof(OrderStatus)))
+                                    {
+                                        var itemVal = (byte)item;
+                                        if (arrViewOrders.Contains(itemVal))
+                                        {
+                                            <div id="tab-@itemVal" class="tab-content" style="display: none;" data-url="@ModuleUrl.AdminUrl("DashBoardReport", "Orders")/@(itemVal)">
+                                                <div class="content-tab">
+                                                </div>
+                                            </div>
+                                        }
+                                    }*@
+                                <div id="order-loading" style="height: 300px;display: none; background: transparent url('/areas/admin/styles/images/loading-violet-2.gif') no-repeat center center; "></div>
+                            </div>
+                        </div>
+                    </section>
+                </section>
+                <section class="wr_cols-2 wr-statistics">
+                    <h2 class="title_top">@StringTable.DBStatistics</h2>
+                    <div class="statistics taball">
+                        @if (!singleData)
+                        {
+                            <ul class="taballNavigation" style="float:none;">
+                                <li class="cpos" style="text-transform:capitalize;">
+                                    <a data-tab="#tab-cpos-stat" href="javascript:;" class="@(!cshopHasData && cposHasData ? "active" : "")">@("Cpos charts".ModLocalize("Cpos"))</a>
+                                </li>
+                                <li class="cshop" style="text-transform:capitalize;">
+                                    <a data-tab="#tab-cshop-stat" href="javascript:;" class="@(cshopHasData && !cposHasData ? "active" : "")">@("Web charts".ModLocalize("Cshop"))</a>
+                                </li>
+                                <li class="total" style="text-transform:capitalize;">
+                                    <a data-tab="#tab-total-stat" href="javascript:;" class="@(cshopHasData && cposHasData ? "active" : "")">@("Total charts".ModLocalize("Totalt"))</a>
+                                </li>
+                            </ul>
+                        }
+                        <div class="nicescroll">
+                            <div id="tab-cpos-stat" class="chart-cpos tab-content @(!cshopHasData && cposHasData ? "active" : "")">
+                                <div id="order-chart-cpos" style="height: 300px; padding-bottom: 50px;"></div>
+                                @if (isReportUser)
+                                {
+                                    <br />
+                                    <div id="order-chart-cpos-compare" style="height: 300px; padding-bottom: 50px;"></div>
+                                }
+                                else
+                                {
+                                    <br />
+                                    <div id="statistic-chart-cpos" style="height: 300px;"></div>
+                                }
+                            </div>
+                            <div id="tab-cshop-stat" class="chart-cshop tab-content @(cshopHasData && !cposHasData ? "active" : "")">
+                                <div id="order-chart" style="height: 300px; padding-bottom: 50px;"></div>
+                                @if (isReportUser)
+                                {
+                                    <br />
+                                    <div id="order-chart-compare" style="height: 300px; padding-bottom: 50px;"></div>
+                                }
+                                else
+                                {
+                                    <br />
+                                    <div id="statistic-chart" style="height: 300px;"></div>
+                                }
+                            </div>
+                            <div id="tab-total-stat" datai-o="@cshopHasData @cposHasData" class="chart-total tab-content @((cshopHasData && cposHasData) || (!cposHasData && !cshopHasData) ? "active" : "")">
+                                <div id="order-chart-total" style="height: 300px; padding-bottom: 50px;"></div>
+                                @if (isReportUser)
+                                {
+                                    <br />
+                                    <div id="order-chart-total-compare" style="height: 300px; padding-bottom: 50px;"></div>
+                                }
+                                <br />
+                                <div id="statistic-chart-total" style="height: 300px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </section>
+
+            <section class="row_content row_content-eshop-news">
+                <section class="wr_cols-3">
+                    <section class="header-db">
+                        <h3>@StringTable.Categories</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <ul class="stats-list">
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(category, m => m.Total)</span>:
+                                    <a class="stats-val-box" href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCategory")"><span class="stats-value">@category.Total</span></a>
+                                </li>
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(category, m => m.ActiveWebCount)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCategory")?visibilityweb=true"><span class="stats-value">@category.ActiveWebCount</span></a>
+                                </li>
+                                <li style="display:none">
+                                    <span class="stats-label">@Html.LocalizeName(category, m => m.ActivePosCount)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCategory")?visibilitypos=true"><span class="stats-value">@category.ActivePosCount</span></a>
+                                </li>
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(category, m => m.InactiveWebCount)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCategory")?visibilityweb=false"><span class="stats-value">@category.InactiveWebCount</span></a>
+                                </li>
+                                <li style="display:none">
+                                    <span class="stats-label">@Html.LocalizeName(category, m => m.InactivePosCount)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCategory")?visibilitypos=false"><span class="stats-value">@category.InactivePosCount</span></a>
+                                </li>
+                            </ul>
+                        </section>
+                    </section>
+                </section>
+                <section class="wr_cols-3">
+                    <section class="header-db">
+                        <h3>@StringTable.Products</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <ul class="stats-list">
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.Total)</span>:
+                                    <a class="stats-val-box" href="@ModuleUrl.AdminUrl(Html.GetController(), "ListProduct")"><span class="stats-value">@product.Total</span></a>
+                                </li>
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.TotalBundle)</span>:
+                                    <a class="stats-val-box" href="@ModuleUrl.AdminUrl(Html.GetController(), "ListBundleProduct")"><span class="stats-value">@product.TotalBundle</span></a>
+                                </li>
+
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.ActiveWeb)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListProduct")?visibilityweb=true"><span class="stats-value">@product.ActiveWeb</span></a>
+                                </li>
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.ActiveBundleWeb)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListBundleProduct")?visibilityweb=true"><span class="stats-value">@product.ActiveBundleWeb</span></a>
+                                </li>
+
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.InactiveWeb)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListProduct")?visibilityweb=false"><span class="stats-value">@product.InactiveWeb</span></a>
+                                </li>
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(product, m => m.InactiveBundleWeb)</span>:
+                                    <a class="stats-val-box" data-href="@ModuleUrl.AdminUrl(Html.GetController(), "ListBundleProduct")?visibilityweb=false"><span class="stats-value">@product.InactiveBundleWeb</span></a>
+                                </li>
+                                @foreach (var status in product.Statuses.OrderByDescending(x => x.ActiveCount + x.InactiveCount))
+                                {
+                                    <li>
+                                        <span class="stats-label">@status.Name [@StringTable.Visible / @StringTable.Hidden]</span>:
+                                        <span class="stats-val-box">
+                                            <a href="@ModuleUrl.AdminUrl(Html.GetController(), "ListProduct")?visibilityweb=true&status=@(status.Id)"><span class="stats-value">@status.ActiveCount</span></a>
+                                            /
+                                            <a href="@ModuleUrl.AdminUrl(Html.GetController(), "ListProduct")?visibilityweb=false&status=@(status.Id)"><span class="stats-value">@status.InactiveCount</span></a>
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <span class="stats-label">@status.Name @StringTable.Bundle [@StringTable.Visible / @StringTable.Hidden]</span>:
+                                        <span class="stats-val-box">
+                                            <a href="@ModuleUrl.AdminUrl(Html.GetController(), "ListBundleProduct")?visibilityweb=true&status=@(status.Id)"><span class="stats-value">@status.ActiveBundleCount</span></a>
+                                            /
+                                            <a href="@ModuleUrl.AdminUrl(Html.GetController(), "ListBundleProduct")?visibilityweb=false&status=@(status.Id)"><span class="stats-value">@status.InactiveBundleCount</span></a>
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    </section>
+                </section>
+                <section class="wr_cols-3">
+                    <section class="header-db">
+                        <h3>@StringTable.Customers</h3>
+                        <section class="ui-helper-clearfix"></section>
+                    </section>
+                    <section class="header-db-content-wr">
+                        <section class="header-db-content">
+                            <ul class="stats-list">
+                                <li>
+                                    <span class="stats-label">@Html.LocalizeName(customer, m => m.Total)</span>:
+                                    <a class="stats-val-box" href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCustomer")"><span class="stats-value">@customer.Total</span></a>
+                                </li>
+                                @foreach (var group in customer.Groups.OrderByDescending(x => x.Count))
+                                {
+                                    <li>
+                                        <span class="stats-label">@group.Name</span>:
+                                        <a class="stats-val-box" href="@ModuleUrl.AdminUrl(Html.GetController(), "ListCustomer")?groupid=@(group.Id)"><span class="stats-value">@group.Count</span></a>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    </section>
+                </section>
+            </section>
+
+        </section>
+        <section class="clear_fix"></section>
+    </section>
+    <!--end wr_content-->
+    <section class="clear_fix"></section>
+</section>
+
+@Html.JsBundle("~/js/kendo", ScriptAttribute.Defer)
+@Html.JsBundle("~/js/kendo.chart", ScriptAttribute.Defer)
+@Html.JsBundle("~/js/kendo-cuture-" + langCode, ScriptAttribute.Defer, "~/Scripts/kendo/2014.1.528/kendo.maskedtextbox.js", culturePath)
+
+@if (!PermissionMgr.CurrentUser.IsAdmin())
+{
+    var perm = PermissionMgr.CurrentPerm;
+    <script type="text/javascript">
+        var catalogView = @(perm.CatalogView ? 1 : 0), promotionView = @(perm.PromotionView ? 1 : 0), orderView = @(perm.OrderView ? 1 : 0);
+        $('li a.set,li a.act-log', '.eshop_menu').closest('li').hide();
+        if (!catalogView)$('li a.pro,li a.emarket', '.eshop_menu').closest('li').hide();
+        if (!promotionView)$('li a.dis', '.eshop_menu').closest('li').hide();
+        if (!orderView)$('li a.oder,li a.cus', '.eshop_menu').closest('li').hide();
+
+        $('li a[href="/admin"]', '#adTopMenu').closest('li').hide();
+    </script>
+
+    if (!PermissionMgr.CurrentUser.HasUserPermission())
+    {
+        <script type="text/javascript">
+            $('a[href="/admin/users/updateprofile"],a[href="/admin/users/changepw"]', '.top-nav .sub.sub_user').closest('li').hide();
+        </script>
+    }
+}
+
+<script>
+    $(document).ready(function() {
+
+        $('.wr-statistics .taballNavigation li a').click(function() {
+
+            $('.wr-statistics .taballNavigation li a.active').removeClass('active');
+            $('.wr-statistics .taball .tab-content.active').removeClass('active').hide();
+
+            var tabData = $(this).data('tab');
+
+            $(tabData).addClass('active').fadeIn();
+
+            $(this).addClass('active');
+
+            $('.wr-statistics .taball .tab-content:not(.active)').hide();
+        });
+
+        setTimeout(function(){  $('.wr-statistics .taball .tab-content:not(.active)').hide(); }, 1000);
+
+        $('.wr-orders .taballNavigation li a').click(function() {
+
+            $('.wr-orders .taballNavigation li a.active').removeClass('active');
+            $('.wr-orders .taball .tab-content').hide();
+
+            var tabData = $(this).data('tab');
+
+            if ($(tabData).attr('data-load') != "1") {
+                var url = $(tabData).data('url');
+
+                $('#order-loading').show();
+
+                $.ajax({
+                    method: "POST",
+                    url: url,
+                    success: function(result) {
+
+                        $('#order-loading').hide();
+
+                        if (result.error == 0) {
+                            var template = kendo.template($('#orderTemplate').html()), resultHtml = template(result.data), tab = $(tabData);
+
+                            tab.html(resultHtml); tab.attr('data-load', 1); tab.fadeIn();
+                        }
+                    }
+                });
+            } else $(tabData).fadeIn();
+
+            $(this).addClass('active');
+        });
+    });
+
+    function createChart(selector, charTitle, chartData, chartCategory) {
+        selector = selector || "#order-chart";
+        var chart = $(selector).data("kendoChart");
+        if (chart) chart.destroy();
+
+        $(selector).kendoChart({
+            seriesColors: ["#ff0000", "#0000FF"],
+            title: { text: charTitle, visible: true },
+            legend: { position: "bottom", margin: { top: 20 }, width: '100%' },
+            chartArea: { background: "#FFFFFF" },
+            seriesDefaults: { type: "line", style: "smooth", tooltip: {color: "#fff"} },
+            series: chartData,
+            valueAxis: { labels: { format: "{0:n2}" }, visible: true },
+            categoryAxis: { categories: chartCategory, majorGridLines: { visible: false, }, labels: { rotation: "auto", template: "#: value #", } },
+            tooltip: { visible: true, format: "{0}%", template: "[#= series.name #] #: category #: #= kendo.toString(value , 'n2') #" }
+        });
+    }
+
+    $(document).ready(function () {
+        kendo.culture("@langCode");
+
+        var chartData = @Html.Raw(Json.Encode(chartData2.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+        var chartDataCpos = @Html.Raw(Json.Encode(chartData2Cpos.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+        var chartDataTotal = @Html.Raw(Json.Encode(chartData2Total.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+        var chartCategory = @Html.Raw(Json.Encode(chartCategory2.Select(x => string.Format("{0:00}",x))));
+        var chartCategoryCpos = @Html.Raw(Json.Encode(chartCategory2Cpos.Select(x => string.Format("{0:00}", x))));
+        var chartCategoryTotal = @Html.Raw(Json.Encode(chartCategory2Total.Select(x => string.Format("{0:00}", x))));
+
+        createChart("#order-chart", '@chartTitle', chartData, chartCategory);
+        createChart("#order-chart-cpos", '@chartTitle', chartDataCpos, chartCategoryCpos);
+        createChart("#order-chart-total", '@chartTitle', chartDataTotal, chartCategoryTotal);
+    });
+
+</script>
+@if (isReportUser)
+{
+    <script>
+        $(document).ready(function () {
+            var chartDataCompare = @Html.Raw(Json.Encode(chartData2Compare.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+            var chartDataCposCompare = @Html.Raw(Json.Encode(chartData2CposCompare.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+            var chartDataTotalCompare = @Html.Raw(Json.Encode(chartData2TotalCompare.Select(x => new { name = string.Format("{1}-{0:00}", x.YearMonth / 100, x.YearMonth % 100), data = x.Items.Select(w => w.TotalSales) })));
+            var chartCategoryCompare = @Html.Raw(Json.Encode(chartCategory2Compare.Select(x => string.Format("{0:00}",x))));
+            var chartCategoryCposCompare = @Html.Raw(Json.Encode(chartCategory2CposCompare.Select(x => string.Format("{0:00}", x))));
+            var chartCategoryTotalCompare = @Html.Raw(Json.Encode(chartCategory2TotalCompare.Select(x => string.Format("{0:00}", x))));
+
+            createChart("#order-chart-compare", '@chartTitle2', chartDataCompare, chartCategoryCompare);
+            createChart("#order-chart-cpos-compare", '@chartTitle2', chartDataCposCompare, chartCategoryCposCompare);
+            createChart("#order-chart-total-compare", '@chartTitle2', chartDataTotalCompare, chartCategoryTotalCompare);
+        })
+    </script>
+}
+
+<script id="orderTemplate" type="text/x-kendo-template">
+    <div class="content-tab">
+        # if (data.length > 0) { #
+        <ul>
+            # for (var i = 0; i < data.length; i++) {
+            var order =  data[i];
+            #
+            <li>
+                <div class="col-1"><a href="@ModuleUrl.AdminUrl("Order", "Input")/#: order.Id #"><span class="btn#: (order.OrderStatus%5)+1 #">#: order.OrderStatusTxt #</span></a></div>
+                <div class="col-2">#: order.Id == 0 ? '@Html.Raw(HttpUtility.HtmlDecode("eshop_adm_dbCartOrdertext, eshop".Localize("Cart")))' : '@Html.Raw(HttpUtility.HtmlDecode(StringTable.DBOrderText))' # <a target="_blank" href="#: order.Id ? '@ModuleUrl.AdminUrl("Order", "Input")/' + order.Id : '@ModuleUrl.AdminUrl("Cart", "Input")/' + order.CartOrderId  #"> #: order.Id || order.CartOrderId #</a> @("by_text, eshop".Localize()) #: order.Customer.Email #</div>
+                <div class="col-3">#: order.CreatedDate.TextF #</div>
+                <div class="col-4">#: order.FinalTotalMc.Text.replace(/(<([^>]+)>)/ig,"") #</div>
+                <div class="clear_fix"></div>
+            </li>
+            # } #
+        </ul>
+        # } else { #
+        No order found
+        # } #
+    </div>
+</script>
+
+@if (!isReportUser)
+{
+    <script>
+
+    function statisticsChart(selector, seriesData) {
+        $(selector || "#statistic-chart").kendoChart({
+            title: {
+                text: "@StringTable.DBStatisticChartTitle"
+            },
+            legend: { position: "bottom" },
+            chartArea: { background: "#FFFFFF" },
+            seriesDefaults: { type: "line", style: "smooth", tooltip: {color: "#fff"} },
+            series: seriesData,
+            valueAxis: {
+                labels: { format: "{0:n2}" },
+                line: { visible: true },
+                axisCrossingValue: -10
+            },
+            categoryAxis: {
+                categories: ['@Html.Raw(string.Join("','", monthList))'],
+                majorGridLines: { visible: true },
+                labels: { rotation: -90 }
+            },
+            tooltip: { visible: true, format: "{0}%", template: "#= series.name #: #= kendo.toString(value , 'n2') #" },
+			seriesColors: ["#ff0000", "#0000FF"],
+        });
+    }
+
+    $(document).ready(function(){
+        var monthlySeriesData = [
+            @foreach (var item in monthlySeriesData)
+            {
+                var str = string.Format("name: '{0} {1}', data: [{2}]", StringTable.DBYearText, item.Year, string.Join(",", item.Values.ToArray().Select(f => f.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+                @Html.Raw("{" +str + "}, ")
+            }
+        ];
+        var monthlySeriesDataCpos = [
+            @foreach (var item in monthlySeriesDataCpos)
+            {
+                var str = string.Format("name: '{0} {1}', data: [{2}]", StringTable.DBYearText, item.Year, string.Join(",", item.Values.ToArray().Select(f => f.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+                @Html.Raw("{" +str + "}, ")
+            }
+        ];
+        var monthlySeriesDataTotal = [
+            @foreach (var item in monthlySeriesDataTotal)
+            {
+                var str = string.Format("name: '{0} {1}', data: [{2}]", StringTable.DBYearText, item.Year, string.Join(",", item.Values.ToArray().Select(f => f.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+                @Html.Raw("{" +str + "}, ")
+            }
+        ];
+
+        statisticsChart("#statistic-chart", monthlySeriesData);
+        statisticsChart("#statistic-chart-cpos", monthlySeriesDataCpos);
+        statisticsChart("#statistic-chart-total", monthlySeriesDataTotal);
+    });
+
+    </script>
+}

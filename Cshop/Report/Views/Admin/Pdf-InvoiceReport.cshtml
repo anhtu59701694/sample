@@ -1,0 +1,116 @@
+﻿@using System.Linq
+@using System.Web.UI.WebControls
+@using Claw.Core.Domain
+@using Claw.Modules.Eshop
+@using Claw.Modules.Eshop.DAL
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model Tuple<List<ReportInvoiceModel>, List<ReportInvoiceSummaryModel>>
+
+@{
+    Layout = null;
+    var accounting = QParam.GetField<bool>("accounting", false);
+}
+
+<html>
+    <head>
+        <title></title>
+        <style type="text/css">
+            .num-format{text-align: right}
+            .label-sum{text-align: right}
+            table td,table th{padding: 0 5px;}
+        </style>
+    </head>
+    <body>
+        <table cellspacing="0" cellpadding="0" border="1" align="center" style="padding: 0; margin: 0;">
+            <colgroup>
+                <col style="width:100px" />
+                <col style="width:140px" />
+                <col style="width:100px" />
+                <col />
+                <col />
+                <col />
+                <col />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="7">
+                        @string.Format(StringTable.ReportInvoiceTitle,
+                                  QParam.GetField<ODateTime>("fromdate", false),
+                                  QParam.GetField<ODateTime>("todate", false) ?? new ODateTime(DateTime.Now))
+                    </th>
+                </tr>
+                <tr>
+                    @{ var rptmodel = Model.Item1.FirstOrDefault();}
+                    <th>@rptmodel.GetDisplayName(model => model.Id)</th>
+                    <th>@rptmodel.GetDisplayName(model => model.CreatedDate)</th>
+                    <th>@rptmodel.GetDisplayName(model => model.Credited)</th>
+                    <th>@rptmodel.GetDisplayName(model => model.OrderTotal)</th>
+                    <th>@rptmodel.GetDisplayName(model => model.DiscountTotal)</th>
+                    @if (!accounting)
+                    {
+                        <th>@rptmodel.GetDisplayName(model => model.PaymentCost)</th>
+                        <th>@rptmodel.GetDisplayName(model => model.ShippingCost)</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Item1.Where(m => m.Id != 0))
+                {
+                    <tr>
+                        <td>@item.Id</td>
+                        <td>@item.CreatedDate</td>
+                        <td>@Html.Raw(item.Credited.ToStringSafe("&nbsp;"))</td>
+                        <td class="num-format">@item.OrderTotal</td>
+                        <td class="num-format">@Html.Raw(item.DiscountTotal.ToStringSafe("&nbsp;"))</td>
+                        @if (!accounting)
+                        {
+                            <td class="num-format">@item.PaymentCost</td>
+                            <td class="num-format">@item.ShippingCost</td>
+                        }
+                    </tr>
+                }
+                @foreach (var item in Model.Item1.Where(m => m.Id == 0))
+                {
+                    <tr>
+                        <td colspan="3" class="label-sum">@StringTable.RptTotal</td>
+                        <td class="num-format">@item.OrderTotal</td>
+                        <td class="num-format">@Html.Raw(item.DiscountTotal.ToStringSafe("&nbsp;"))</td>
+                        @if (!accounting)
+                        {
+                            <td class="num-format">@item.PaymentCost</td>
+                            <td class="num-format">@item.ShippingCost</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                @foreach (var item in Model.Item2)
+                {
+                    <tr><td colspan="7"><br /></td></tr>
+                    <tr>
+                        <td colspan="3" class="label-sum">@item.GetDisplayName(m => m.Total)</td>
+                        <td class="num-format">@item.Total</td>
+                        <td colspan="3">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" class="label-sum">@item.GetDisplayName(m => m.TotalHasVat)</td>
+                        <td class="num-format">@Html.Raw(item.TotalHasVat.ToStringSafe("&nbsp;"))</td>
+                        <td colspan="3">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" class="label-sum">@item.GetDisplayName(m => m.TotalNotHasVat)</td>
+                        <td class="num-format">@Html.Raw(item.TotalNotHasVat.ToStringSafe("&nbsp;"))</td>
+                        <td colspan="3">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" class="label-sum">@item.GetDisplayName(m => m.TotalExclVat)</td>
+                        <td class="num-format">@item.TotalExclVat</td>
+                        <td colspan="3">&nbsp;</td>
+                    </tr>
+                }
+            </tfoot>
+        </table>
+    </body>
+</html>

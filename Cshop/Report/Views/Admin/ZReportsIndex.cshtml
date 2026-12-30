@@ -1,0 +1,182 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ZReportModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/ReportZ";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate;
+}
+
+<style type="text/css">
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap {height: 24px;}
+    #report-form .k-dropdown-wrap .k-input {margin-top: -2px;}
+    #report-form .error {position: absolute;}
+    #grid .k-grid-Export2Excel{line-height: 1em;padding: 0;margin: 0;background: none;border: none;color: inherit;}
+
+    li.export-report2pdf,li.export-report-accounting2excel{}
+    li input.btn_export{padding-left: 25px !important;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportZ)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report2excel">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    <form id="report-form">
+        <section class="field">
+            <input id="fromdate" value="@fromdate.SafeProp(m => m.Text)" data-val="true"  
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="fromdate" 
+                    class="datepicker" placeholder="@StringTable.FromDate" type="text">
+            <div class="error" data-valmsg-for="fromdate" data-valmsg-replace="true"></div>                
+        </section>
+        <section class="field">
+            <input id="todate" value="@todate.SafeProp(m => m.Text)" data-val="true" 
+                    data-val-date="@StringTable.ErrMsgRequireDate" maxlength="50" name="todate"
+                    class="datepicker" placeholder="@StringTable.ToDate" type="text">
+            <div class="error" data-valmsg-for="todate" data-valmsg-replace="true"></div>
+        </section>
+        <section class="field">
+            <ul class="wr_submit_top wr_btn_no_icon">
+                <li><input class="btn" type="submit" value="@StringTable.Report" /></li>
+            </ul>           
+        </section>
+    </form>
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    .Paging(10, new[] { 10, 20, 30, 50, 100 })
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.ReportId, "Edit", m => m.ReportId, true),
+        grid.Col(m => m.ReportDate, true)
+            .SetTemplate("#:safeProp(ReportDate,'TextF')#"),
+        grid.Col(m => m.ShopId)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.UserName),
+        grid.Col(m => m.CashRegisterNumber, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TransactionNumber, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TotalExc, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalExc,'Text')#"),
+        grid.Col(m => m.TotalVAT, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalVAT,'Text')#"),
+        grid.Col(m => m.TotalInc, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalInc,'Text')#"),
+    })
+    .ColumnCommand(grid => new[]
+    {
+        grid.Cmd(m => m.Id, "Export","Export2Excel", "", false, StringTable.ExportExcel),
+    }, 0)
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+
+    var grid = $('#grid');
+
+    gridInit('#grid', true);
+
+    $('#grid thead th.k-header .k-link').each(function () {
+        $(this).html($(this).html().replace('(', '<br>('));
+    });
+
+    $(function() {
+
+        initDatePicker();
+
+        $('#fromdate,#todate').change(validateParams).focusout(validateParams);
+
+        //$('#fromdate').change(function() {
+        //    var node = $(this).data('kendoDatePicker'), d = node.value();
+        //    if (d)node.value(new Date(d.getFullYear(), d.getMonth(), 1));
+        //});
+
+        //$('#todate').change(function() {
+        //    var node = $(this).data('kendoDatePicker'), d = node.value();
+        //    if (d) node.value(new Date(d.getFullYear(), d.getMonth() + 1, 1, -1));
+        //});
+    });
+
+
+    function gridCustom(grid) {
+
+        //if (grid.pager.page() < grid.pager.totalPages())
+        //    $('.k-grid-pager .k-pager-sizes', grid.element).show();
+
+        $('.export-report2excel .btn_export').unbind('click').click(function() {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?' + $('#report-form').serialize();
+        });
+
+        $('#report-form').unbind('submit').submit(function() {
+            if ($(this).valid() && validateParams()) grid.dataSource.page(1);
+            return false;
+        });
+    }
+
+    function gridGetParams() {
+        return { fromdate: $('#fromdate').val(), todate: $('#todate').val() };
+    }
+
+    function onFilterChange() {
+        grid.data('kendoGrid').dataSource.page(1);
+    }
+
+    function validateParams() {
+        var from = $('#fromdate'), to = $('#todate');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret = !fromVal || !toVal || fromVal <= toVal;
+
+        formShowErrorMsg('fromdate', ret ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        return ret;
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>

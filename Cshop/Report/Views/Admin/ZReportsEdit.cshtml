@@ -1,0 +1,474 @@
+﻿@using System.Linq
+@using System.Web.UI.WebControls
+@using Claw.Core.Domain
+@using Claw.Modules.Eshop
+@using Claw.Modules.Eshop.DAL
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model ZReportModel
+
+@{
+    Layout = "Layout/Input.cshtml";
+
+    ViewBag.Title = StringTable.ViewZReport;
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/ReportZ";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var languages = (List<Language>)ViewBag.Languages;
+
+    var langOpt = LanguageMgr.ValidOptLang(Model.Id);
+    var langCode = langOpt.LanguageCode;
+}
+
+<style type="text/css">
+    #editForm .col-right-eshop span.text-eshop.ck-editor{ width: 30%; display: inline-block;text-align: right; margin-right: 10px;vertical-align: top;}
+    #editForm .col-right-eshop .controls > section { display: inline-block;width: 65% }
+    #editForm .col-right-eshop .controls input, #editForm .col-right-eshop .controls textarea { width: 70%; }
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ReportZ)
+}
+
+@section CurrentTitleSection {
+    <a href="/admin/modules/eshop/ReportZ/">@(StringTable.ReportZ)</a>
+}
+
+@section TabTitleSection {
+    @StringTable.ViewZReport
+}
+
+@using (@Html.BeginForm("Input", Html.GetController(), FormMethod.Post, new { @id = "editForm", enctype = "multipart/form-data" }))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(x => x.Id)
+
+    <section class="row-content-lang-box">
+        <section class="row_content_box">
+            <section class="clo_left txt_align_r" style="display: none">
+            </section>
+            <section class="clo_right col-right-eshop" style="width: 85% !important">
+                <div class="tab-style"></div>
+                <section class="controls" >
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ReportId): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.ReportId, new {  })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ReportDate): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.ReportDate, new {  })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.UserName): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.UserName, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ShopId): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.ShopId, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.CashRegisterNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.CashRegisterNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.WrongTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.WrongTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.RebatedTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.RebatedTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.GiftcardTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.GiftcardTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.CreditcardTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.CreditcardTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.CashTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.CashTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.FakturaTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.FakturaTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.SellGiftcardTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.SellGiftcardTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.SplitTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.SplitTransactionNumber, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalExc): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalExc, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalVAT): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalVAT, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalInc): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalInc, new { })
+                    </section>
+                </section>
+                @if(Model.ShowFaktura)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalExcFaktura): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalExcFaktura, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalVATFaktura): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalVATFaktura, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalIncFaktura): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalIncFaktura, new { })
+                        </section>
+                    </section>
+                }
+                @if (Model.ShowGiftcard)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalExcGiftcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalExcGiftcard, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalVATGiftcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalVATGiftcard, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalIncGiftcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalIncGiftcard, new { })
+                        </section>
+                    </section>
+                }
+                @if (Model.ShowCreditcard)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalExcCreditcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalExcCreditcard, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalVATCreditcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalVATCreditcard, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalIncCreditcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalIncCreditcard, new { })
+                        </section>
+                    </section>
+                }
+                @if (Model.ShowCash)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalExcCash): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalExcCash, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalVATCash): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalVATCash, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalIncCash): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalIncCash, new { })
+                        </section>
+                    </section>
+                }
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalRoundingUp): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalRoundingUp, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.OfflineTransactionNumber): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.OfflineTransactionNumber, new { })
+                    </section>
+                </section>
+                @if (Model.ShowRemit)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalRemit): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalRemit, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.RemitTransactionNumber): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.RemitTransactionNumber, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalSellGiftcard): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalSellGiftcard, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalPaidByRemit): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalPaidByRemit, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TransactionPaidByRemit): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TransactionPaidByRemit, new { })
+                        </section>
+                    </section>
+                }
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.CashSlipInfo): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.CashSlipInfo, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalCashSale): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalCashSale, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalCashPetty): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalCashPetty, new { })
+                    </section>
+                </section>
+                <section class="controls">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalCashSlip): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.TotalCashSlip, new { })
+                    </section>
+                </section>
+                @if (Model.ShowCashHolding)
+                {
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.StartCashHolding): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.StartCashHolding, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ExpectedCashHoldingTotal): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.ExpectedCashHoldingTotal, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ActualCashHoldingTotal): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.ActualCashHoldingTotal, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalAddedCash): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalAddedCash, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.AddedCashNumber): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.AddedCashNumber, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TotalTakeOutCash): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TotalTakeOutCash, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.TakeOutCashNumber): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.TakeOutCashNumber, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.OpenCashDrawerNumber): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.OpenCashDrawerNumber, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.EndTakeOutTotal): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.EndTakeOutTotal, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.NextStartCashHolding): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.NextStartCashHolding, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.CashHoldingNote): </span>
+                        <section>
+                            @Html.LocalizeTextAreaFor(x => x.CashHoldingNote, new { @lines = "2", @value = Model.CashHoldingNote.IsNullOrEmpty() ? "" : "1"})
+                        </section>
+                    </section>
+                }
+                
+                <section class="wr-line-eshop" style="display: none"></section>
+
+                <section class="controls" style="display: none">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.DetailSumTotalExc): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.DetailSumTotalExc, new { })
+                    </section>
+                </section>
+                <section class="controls" style="display: none">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.DetailSumTotalVAT): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.DetailSumTotalVAT, new { })
+                    </section>
+                </section>
+                <section class="controls" style="display: none">
+                    <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.DetailSumTotalInc): </span>
+                    <section>
+                        @Html.LocalizeTextBoxFor(x => x.DetailSumTotalInc, new { })
+                    </section>
+                </section>
+  
+                @for (var i = 0; i < Model.Details.Count; i++)
+                {
+                    var idx = i;
+                    <section class="wr-line-eshop"></section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@string.Format("{0} ({1})", Model.Details[i].CategoryName, Html.LocalizeNameFor(x => x.Details[idx].TotalExc)): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.Details[idx].TotalExc, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@string.Format("{0} ({1})", Model.Details[i].CategoryName, Html.LocalizeNameFor(x => x.Details[idx].TotalVAT)): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.Details[idx].TotalVAT, new { })
+                        </section>
+                    </section>
+                    <section class="controls">
+                        <span class="text-eshop ck-editor">@string.Format("{0} ({1})", Model.Details[i].CategoryName, Html.LocalizeNameFor(x => x.Details[idx].TotalInc)): </span>
+                        <section>
+                            @Html.LocalizeTextBoxFor(x => x.Details[idx].TotalInc, new { })
+                        </section>
+                    </section>
+                }
+                @if (Model.ShowRecon)
+                {
+                    if (Model.ReconInfo.IsNullOrEmpty())
+                    {
+                        <section class="controls">
+                            <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ReconTransaction): </span>
+                            <section>
+                                @Html.LocalizeTextBoxFor(x => x.ReconTransaction, new { })
+                            </section>
+                        </section>
+                        <section class="controls">
+                            <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ReconSum): </span>
+                            <section>
+                                @Html.LocalizeTextBoxFor(x => x.ReconSum, new { })
+                            </section>
+                        </section>
+                    }
+                    else
+                    {
+                        <section class="controls">
+                            <span class="text-eshop ck-editor">@Html.LocalizeNameFor(m => m.ReconInfo): </span>
+                            <section>
+                                @Html.LocalizeTextAreaFor(x => x.ReconInfo, new { @rows = Model.ReconInfo.Split(new []{'\n'}).Length + 1 })
+                            </section>
+                        </section>
+                    }
+                }
+            </section>
+        </section>
+    </section>
+    <section class="wr-line-eshop"></section>
+}
+
+<script type="text/javascript">
+    var form = $('#editForm')[0];
+
+    form.customValidFields = function () {
+        return true;
+    };
+
+    form.CustomLangFormSwitch = function (langcode, node, senderuid) {
+        var ownerbox = node.closest('.row_content_box');
+    };
+
+    formEnable(false);
+
+    $(function() {
+        $('.btn_save,.btn_reset', '.wr_submit_top.form-action-menu').closest('li').hide();
+        //$('input[value=""],textarea[value=""]', '#editForm .col-right-eshop .controls').closest('.controls').hide();
+    });
+
+</script>

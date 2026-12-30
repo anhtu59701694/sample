@@ -1,0 +1,277 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportCustModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+    ViewBag.UseDatePicker = true;
+    //ViewBag.UseInlineEdit = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/ReportCust";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var searchInfo = (ReportCustModel.SearchModel)ViewBag.SearchInfo;
+    var custgroups = (List<CustGroupModel>)ViewBag.CustGroups;
+    var categories = (List<CategoryModel>)ViewBag.Categories;
+
+    var htmlSearch = Html.GetHtmlHelper(searchInfo);
+}
+
+<style type="text/css">
+    #grid .k-grid-header .k-header {white-space: normal !important;}
+    #report-form .field {margin-right: 10px;display: inline;float: left;}
+    #report-form .k-picker-wrap {height: 24px;}
+    #report-form ul.any-group li {display: inline-block;}
+    #report-form ul.group-list li { display: inline-block;float: left;min-width: 200px;}
+    #report-form ul.filter {list-style: none;}
+    #report-form ul.filter li {display: inline-block;}
+    #report-form ul.cate-list {position: relative;list-style: none;max-height: 300px;overflow: auto;border: 1px solid #DDD;padding-left: 20px;background-color: #FFF;}
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportCustSales)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    @using (Html.BeginForm(null, null, FormMethod.Post, new { @id = "report-form" }))
+    {
+        <fieldset>
+            <section class="wr-search-adv">
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.FromDate)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDateTextBoxFor(m => m.FromDate, 1, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.FromDate)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.ToDate)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.LocalizeDateTextBoxFor(m => m.ToDate, 1, new { })
+                        <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.ToDate)</div>
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@StringTable.SearchNameOrEmail</label>
+                    </section>
+                    <div class="clo_right">
+                        <input id="inputSearch" name="textsearch" maxlength="50" style="width: 150px !important;min-width: 0;" type="text">
+                    </div>
+                </section>
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r">
+                        <label class="fl_r">@htmlSearch.LocalizeNameFor(m => m.PFilter)</label>
+                    </section>
+                    <div class="clo_right">
+                        @htmlSearch.HiddenFor(m => m.PFilter)
+                        <ul class="filter" id="filter-box">
+                            @foreach (var f in typeof(ReportCustModel.FilterType).LocalizeEnumValues())
+                            {
+                                <li>
+                                    <input id="filter_@(f.Value)" name="Filter" @(f.Value == searchInfo.PFilter.ToString() ? "checked=\"checked\"" : "") value="@f.Value" class="css-radio" type="radio" />
+                                    <label for="filter_@(f.Value)" class="css-labelradio">@f.Text</label>
+                                </li>
+                            }
+                        </ul>
+                        <div id="groupid-list">
+                            @{
+                            int iVal2;
+                            var groupids = (searchInfo.GroupIds ?? "").Split(',').Where(x => int.TryParse(x, out iVal2)).Select(int.Parse).ToList();
+                            }
+                            @htmlSearch.HiddenFor(m => m.GroupIds)
+                            <ul class="group-list" style="float: left">
+                                @foreach (var cgrp in custgroups)
+                                {
+                                    <li>
+                                        <input id="custgroups_@cgrp.Id" value="@cgrp.Id" @(groupids.Contains(cgrp.Id) ? "checked='checked'" : "") class="css-checkbox" type="checkbox" />
+                                        <label for="custgroups_@cgrp.Id" class="css-labelcheck">@cgrp.Name</label>
+                                    </li>
+                                }
+                            </ul>
+                            <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.GroupIds)</div>
+                        </div>
+                        @{
+                            int iVal;
+                            var categoryIds = (searchInfo.CategoryIds ?? "").Split(',').Where(x => int.TryParse(x, out iVal)).Select(int.Parse).ToList();
+                        }
+                        <div id="categoryid-list">
+                            @htmlSearch.HiddenFor(m => m.CategoryIds)
+                            <ul class="cate-list">
+                                @foreach (var cate in categories.Where(x => x.UpPathHasLang)
+                                    .Select(x => new { x.Name, x.Id, x.HierOrder, Deep = x.Deep() })
+                                    .OrderBy(x => x.HierOrder))
+                                {
+                                    <li style="margin-left: @(cate.Deep * 20)px;">
+                                        <input id="cate_@cate.Id" @(categoryIds.Contains(cate.Id) ? "checked='checked'" : "") value="@cate.Id" class="css-checkbox" type="checkbox" />
+                                        <label for="cate_@cate.Id" class="css-labelcheck">@cate.Name</label>
+                                    </li>
+                                }
+                            </ul>
+                            <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.CategoryIds)</div>
+                        </div>
+                        <div id="productid-list">
+                            <label>@htmlSearch.LocalizeNameFor(m => m.ProductIds)</label>
+                            @htmlSearch.LocalizeTextAreaFor(m => m.ProductIds, new { })
+                            <div class="field-valid-msg">@htmlSearch.LocalizeValidationMessageFor(m => m.ProductIds)</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="row_content_box">
+                    <section class="clo_left txt_align_r"><label class="fl_r"> </label></section>
+                    <div class="clo_right">
+                        <ul class="wr_submit_top  wr_btn_no_icon"><li><input type="submit" value="@StringTable.Report" class="btn"></li></ul>
+                    </div>
+                </section>
+            </section>
+        </fieldset>
+    }
+}
+ 
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null, int.MaxValue)
+    .DataSource(m => m.Id, "List", null, null, "gridGetParams")
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.Id, true),
+        grid.Col(m => m.Name, "EditCust", m => m.Id, true),
+        grid.Col(m => m.CreatedDate, true)
+            .SetTemplate("#:safeProp(CreatedDate,'Text')#"),
+        grid.Col(m => m.Email, true),
+        grid.Col(m => m.DeliverAddress, true),
+        grid.Col(m => m.BillingAddress, true),
+        grid.Col(m => m.CompanyInfo, true),
+        //grid.Col(m => m.NewCount, true)
+        //    .SetCssClass("td-right"),
+        grid.Col(m => m.SentCount, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.CreditCount, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.CanceledCount, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TotalSales, true)
+            .SetDefaultSort(true, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSales,'Text')#"),
+    })
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom";})
+    .ToMvcHtmlString())
+
+<script type='text/javascript'> var gridEagerItems = @Html.Raw(Json.Encode(new DataSourceResult() { Data = new ReportCustModel[0] })); </script>
+<script type="text/javascript">
+
+    var grid = $('#grid'); gridInit('#grid', true, function(params) {return gridEagerLoadConfig(params, gridEagerItems)});
+
+    $(function () {
+        initDatePicker();
+
+        $('#@(htmlSearch.IdFor(m => m.FromDate))_Value,#@(htmlSearch.IdFor(m => m.ToDate))_Value').change(validateParams).focusout(validateParams);
+    });
+
+    function gridCustom(grid) {
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            if ($('#report-form').valid() && validateParams())
+                location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "Export")/?lang=' + getFocusLang() + '&' + $('#report-form').serialize();
+        });
+
+        $('#report-form').unbind('submit').submit(function () {
+            if ($(this).valid() && validateParams()) grid.dataSource.page(1);
+            return false;
+        });
+    }
+
+
+    $('#filter-box input[name=Filter]').change(function () {
+
+        $('#categoryid-list,#productid-list,#groupid-list').hide();
+
+        var filter = $(this).closest('ul').find('li input:checked').val();
+
+        switch (filter) {
+            case '@ReportCustModel.FilterType.Category.Val()':
+                $('#categoryid-list').show();
+                break;
+            case '@ReportCustModel.FilterType.ProductId.Val()':
+                $('#productid-list').show();
+                break;
+            case '@ReportCustModel.FilterType.Group.Val()':
+                $('#groupid-list').show();
+                break;
+        }
+
+        $('#@htmlSearch.IdFor(m => m.PFilter)').val(filter);
+    }).change();
+
+    $('#categoryid-list li input').change(function () {
+        var categoryIds = $('#@htmlSearch.IdFor(m => m.CategoryIds)'), ids = [];
+        $(this).closest('ul').find('li input:checked').each(function () { ids.push($(this).val()); });
+        categoryIds.val(ids.join(','));
+
+        $('#filter-box input').focus();
+    });
+
+    $('#groupid-list li input').change(function () {
+        var groupIds = $('#@htmlSearch.IdFor(m => m.GroupIds)'), ids = [];
+        $(this).closest('ul').find('li input:checked').each(function () { ids.push($(this).val()); });
+        groupIds.val(ids.join(','));
+
+        $('#filter-box input').focus();
+    });
+
+    function gridGetParams() {
+        return urlToJSON('?' + $('#report-form').serialize());
+    }
+
+    function validateParams() {
+        var from = $('#@(htmlSearch.IdFor(m => m.FromDate))_Value'), to = $('#@(htmlSearch.IdFor(m => m.ToDate))_Value');
+        var fromVal = from.data('kendoDatePicker').value(), toVal = to.data('kendoDatePicker').value();
+        var groupIds = $('#@htmlSearch.IdFor(m => m.GroupIds)');
+
+        if (!from.valid() || !to.valid()) return false;
+
+        var ret0 = !fromVal || !toVal || fromVal <= toVal, ret1 = groupIds.val();
+
+        formShowErrorMsg('@(htmlSearch.NameFor(m => m.FromDate)).Value', ret0 ? '' : '@StringTable.ErrMsgFromDateNotGreaterToDate');
+
+        formShowErrorMsg('@(htmlSearch.NameFor(m => m.GroupIds))', ret1 ? '' : '@StringTable.ErrMsgRequiredField.ModErrLocalize()');
+
+        return ret0;
+    }
+
+    function formShowErrorMsg(fieldName, errMessage, form) {
+        var validObj = $(form || '#report-form').validate();
+
+        if (!validObj.settings.rules[fieldName]) {
+            console.log(fieldName + ' not found!'); return;
+        }
+        else {
+            var errors = {}; errors[fieldName] = errMessage;
+            validObj.showErrors(errors);
+        }
+    }
+
+</script>

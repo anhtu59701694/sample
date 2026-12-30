@@ -1,0 +1,95 @@
+﻿@using Claw.Modules.Eshop;
+@using Claw.Modules.Eshop.Controllers.Admin
+@using Claw.Modules.Eshop.Helper
+@using Claw.Modules.Eshop.Models
+@using Claw.Modules.Eshop.Report
+@model IEnumerable<ReportProdSalesDetailModel>
+@{
+    Layout = "Layout/List.cshtml";
+
+    ViewBag.Title = StringTable.ManageReports;
+    ViewBag.ShowFilterBox = true;
+
+    ViewBag.ParentBreadcrumbLink = "/admin/modules/eshop/reportprod";
+    ViewBag.ParentBreadcrumbTitle = StringTable.Report;
+
+    var settings = (SettingsBiz)ViewBag.Settings;
+    var product = (ProductModel)ViewBag.Product;
+    var fromdate = (ODateTime)ViewBag.FromDate;
+    var todate = (ODateTime)ViewBag.ToDate;
+}
+
+<style type="text/css">
+
+</style>
+
+@section MainTitleSection {
+    @(StringTable.ManageReports)
+}
+
+@section CurrentTitleSection {
+    @(StringTable.ReportProductSalesDetail)
+}
+
+@section ExtraTopActionMenuSection {
+    <li class="export-report">
+        <input type="button" class="btn_export" onclick="javascript:void(0);" value="@(StringTable.ExportExcel)" title="@(StringTable.ExportExcel)">
+    </li>
+}
+
+@section FilterMenuSection {
+    <section>
+        <div style="float: left; font-size: small; margin-right: 10px; border: 1px solid #CCC; padding: 1px 3px;">
+            <span>@fromdate.SafeProp(x => x.Text)</span> - <span>@todate.SafeProp(x => x.Text)</span>
+        </div>
+        <div style="font-size: medium;font-weight: bold;color: #6C0B7E;">
+            [<span>@product.Name</span>]
+        </div>
+    </section>
+}
+
+@Html.AntiForgeryToken()
+
+@(Html.LocalizeGridFor("grid", Html.GetController(), null, null, null, null)
+    .DataSource(m => m.Id, "ListDetail", null, null, "gridGetParams")
+    .Paging(10, new[] { 10, 20, 30, 50, 100 })
+    .Columns(grid => new[]
+    {
+        grid.Col(m => m.Date, true)
+            .SetTemplate("#:safeProp(Date,'Text')#"),
+        grid.Col(m => m.Quantity, true)
+            .SetCssClass("td-right"),
+        grid.Col(m => m.TotalCost, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalCost,'Text')#"),
+        grid.Col(m => m.TotalSales, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(TotalSales,'Text')#"),
+        grid.Col(m => m.Profit, true)
+            .SetCssClass("td-right")
+            .SetTemplate("#:safeProp(Profit,'Text')#"),
+    })
+    .Sortable(true)
+    .Config(grid => { grid.CustomScript = "gridCustom"; })
+    .ToMvcHtmlString())
+
+<script type="text/javascript">
+
+    var grid = $('#grid'); 
+    var args = { id: '@product.Id', fromdate: '@fromdate.SafeProp(x => x.Text)', todate: '@todate.SafeProp(x => x.Text)' };
+
+    function gridCustom(grid) {
+
+        $('.export-report .btn_export').unbind('click').click(function () {
+            location.href = '@ModuleUrl.AdminUrl(Html.GetController(), "ExportDetail")/?lang=' + getFocusLang() + '&' + $.param(args);
+        });
+
+    }
+
+    function gridGetParams(grid, e) {
+        return args;
+    }
+
+    gridInit('#grid', true);
+
+</script>
